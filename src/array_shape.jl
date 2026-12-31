@@ -120,10 +120,10 @@ end
 
 
 Base.@propagate_inbounds vs_unsafe_view(data::AbstractVector{<:Real}, va::ArrayAccessor{<:Real,1}) =
-    Base.unsafe_view(data, view_idxs(axes(data, 1), va))
+    @inbounds view(data, view_idxs(axes(data, 1), va))
 
 Base.@propagate_inbounds vs_unsafe_view(data::AbstractVector{<:Real}, va::ArrayAccessor{<:Real,N}) where {N} =
-    reshape(Base.unsafe_view(data, view_idxs(axes(data, 1), va)), size(va.shape)...)
+    reshape(@inbounds(view(data, view_idxs(axes(data, 1), va))), size(va.shape)...)
 
 Base.@propagate_inbounds function vs_unsafe_view(
     data::AbstractArray{<:Real,N},
