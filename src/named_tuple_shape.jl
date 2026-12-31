@@ -209,12 +209,12 @@ end
 """
     ShapedAsNT{names,...}
 
-View of an `AbstractVector{<:Real}` as a mutable named tuple (though not a
+View of an `AbstractVector{<:Number}` as a mutable named tuple (though not a
 `NamedTuple`, exactly), according to a specified [`NamedTupleShape`](@ref).
 
 Constructors:
 
-    ShapedAsNT(data::AbstractVector{<:Real}, shape::NamedTupleShape)
+    ShapedAsNT(data::AbstractVector{<:Number}, shape::NamedTupleShape)
 
     shape(data)
 
@@ -246,15 +246,15 @@ shape. `view(data, acc)` with a nested accessor always yields a `ShapedAsNT`,
 
 See also [`ShapedAsNTArray`](@ref).
 """
-struct ShapedAsNT{names,D<:AbstractVector{<:Real},S<:NamedTupleShape{names}}
+struct ShapedAsNT{names,D<:AbstractVector{<:Number},S<:NamedTupleShape{names}}
     __internal_data::D
     __internal_valshape::S
 
-    function ShapedAsNT{names,D,S}(__internal_data::D, __internal_valshape::S) where {names,D<:AbstractVector{<:Real},S<:NamedTupleShape{names}}
+    function ShapedAsNT{names,D,S}(__internal_data::D, __internal_valshape::S) where {names,D<:AbstractVector{<:Number},S<:NamedTupleShape{names}}
         new{names,D,S}(__internal_data, __internal_valshape)
     end
 
-    Base.@propagate_inbounds function ShapedAsNT(data::D, shape::S) where {T<:Real,D<:AbstractVector{T},names,S<:NamedTupleShape{names}}
+    Base.@propagate_inbounds function ShapedAsNT(data::D, shape::S) where {T<:Number,D<:AbstractVector{T},names,S<:NamedTupleShape{names}}
         @boundscheck _checkcompat(shape, data)
         fixed_shape = _snt_ntshape(shape)
         new{names,D,typeof(fixed_shape)}(data, fixed_shape)
@@ -275,14 +275,14 @@ _tuple_map(f::F, ::Tuple{}, ::Tuple{}, args::Vararg{Any,N}) where {F,N} = ()
 _tuple_map(f::F, xs::Tuple, accs::Tuple, args::Vararg{Any,N}) where {F,N} =
     (f(first(xs), first(accs), args...), _tuple_map(f, Base.tail(xs), Base.tail(accs), args...)...)
 
-_shaped_types(::Tuple{}, ::Type{T}) where {T<:Real} = ()
-@inline _shaped_types(accs::Tuple, ::Type{T}) where {T<:Real} =
+_shaped_types(::Tuple{}, ::Type{T}) where {T<:Number} = ()
+@inline _shaped_types(accs::Tuple, ::Type{T}) where {T<:Number} =
     (shaped_type(first(accs).shape, T), _shaped_types(Base.tail(accs), T)...)
 
-@inline shaped_type(shape::NamedTupleShape{names,AT,<:NamedTuple}, ::Type{T}) where {names,AT,T<:Real} =
+@inline shaped_type(shape::NamedTupleShape{names,AT,<:NamedTuple}, ::Type{T}) where {names,AT,T<:Number} =
     NamedTuple{names,Tuple{_shaped_types(values(_accessors(shape)), T)...}}
 
-@inline shaped_type(shape::NamedTupleShape{names,AT,<:ShapedAsNT}, ::Type{T}) where {names,AT,T<:Real} =
+@inline shaped_type(shape::NamedTupleShape{names,AT,<:ShapedAsNT}, ::Type{T}) where {names,AT,T<:Number} =
     ShapedAsNT{names,Vector{T},typeof(shape)}
 
 
@@ -294,11 +294,11 @@ _shaped_types(::Tuple{}, ::Type{T}) where {T<:Real} = ()
 
 
 Base.@propagate_inbounds (shape::NamedTupleShape{names,AT,<:NamedTuple})(
-    data::AbstractVector{<:Real}
+    data::AbstractVector{<:Number}
 ) where {names,AT} = ShapedAsNT(data, shape)[]
 
 Base.@propagate_inbounds (shape::NamedTupleShape{names,AT,<:ShapedAsNT})(
-    data::AbstractVector{<:Real}
+    data::AbstractVector{<:Number}
 ) where {names,AT} = ShapedAsNT(data, shape)
 
 
@@ -321,21 +321,21 @@ const NamedTupleAccessor = ValueAccessor{<:NamedTupleShape}
 # yields an alias of the data. Applying the accessor respects the value type
 # of the nested shape:
 
-Base.@propagate_inbounds function vs_getindex(data::AbstractVector{<:Real}, va::NamedTupleAccessor)
+Base.@propagate_inbounds function vs_getindex(data::AbstractVector{<:Number}, va::NamedTupleAccessor)
     @boundscheck checkbounds(data, va)
     vs_unsafe_view(data, va)[]
 end
 
-Base.@propagate_inbounds vs_unsafe_view(data::AbstractVector{<:Real}, va::NamedTupleAccessor) =
+Base.@propagate_inbounds vs_unsafe_view(data::AbstractVector{<:Number}, va::NamedTupleAccessor) =
     ShapedAsNT(_flat_view(data, va), va.shape)
 
-Base.@propagate_inbounds function vs_setindex!(data::AbstractVector{<:Real}, v, va::NamedTupleAccessor)
+Base.@propagate_inbounds function vs_setindex!(data::AbstractVector{<:Number}, v, va::NamedTupleAccessor)
     @boundscheck checkbounds(data, va)
     vs_unsafe_view(data, va)[] = v
     data
 end
 
-Base.@propagate_inbounds _apply_accessor_to_data(acc::NamedTupleAccessor, data::AbstractVector{<:Real}) =
+Base.@propagate_inbounds _apply_accessor_to_data(acc::NamedTupleAccessor, data::AbstractVector{<:Number}) =
     acc.shape(_flat_view(data, acc))
 
 
@@ -486,7 +486,7 @@ end
 """
     ShapedAsNTArray{T<:NamedTuple,...} <: AbstractArray{T,N}
 
-View of an `AbstractArray{<:AbstractVector{<:Real},N}` as an array of
+View of an `AbstractArray{<:AbstractVector{<:Number},N}` as an array of
 `NamedTuple`s, according to a specified [`NamedTupleShape`](@ref).
 
 `ShapedAsNTArray` implements the `Tables` API.
@@ -494,7 +494,7 @@ View of an `AbstractArray{<:AbstractVector{<:Real},N}` as an array of
 Constructors:
 
     ShapedAsNTArray(
-        data::AbstractArray{<:AbstractVector{<:Real}},
+        data::AbstractArray{<:AbstractVector{<:Number}},
         shape::NamedTupleShape
     )
 
@@ -532,7 +532,7 @@ columns, they are views that alias the data of `Y`.
 a copy the data, using a memory layout as contiguous as possible for each
 column.
 """
-struct ShapedAsNTArray{T,N,D<:AbstractArray{<:AbstractVector{<:Real},N},S<:NamedTupleShape} <: AbstractArray{T,N}
+struct ShapedAsNTArray{T,N,D<:AbstractArray{<:AbstractVector{<:Number},N},S<:NamedTupleShape} <: AbstractArray{T,N}
     __internal_data::D
     __internal_elshape::S
 end
@@ -540,13 +540,13 @@ end
 export ShapedAsNTArray
 
 
-function ShapedAsNTArray(data::D, shape::S) where {N,T<:Real,D<:AbstractArray{<:AbstractVector{T},N},S<:NamedTupleShape}
+function ShapedAsNTArray(data::D, shape::S) where {N,T<:Number,D<:AbstractArray{<:AbstractVector{T},N},S<:NamedTupleShape}
     NT_T = shaped_type(shape, T)
     ShapedAsNTArray{NT_T,N,D,S}(data, shape)
 end
 
 
-Base.Broadcast.broadcasted(vs::NamedTupleShape, A::AbstractArray{<:AbstractVector{<:Real}}) =
+Base.Broadcast.broadcasted(vs::NamedTupleShape, A::AbstractArray{<:AbstractVector{<:Number}}) =
     ShapedAsNTArray(A, vs)
 
 
@@ -608,10 +608,10 @@ Base.convert(::Type{ShapedAsNT}, A::ShapedAsNTArray{T,0}) where T = ShapedAsNT(A
 Base.convert(::Type{ShapedAsNT{names}}, A::ShapedAsNTArray{<:NamedTuple{names},0}) where names = ShapedAsNT{names}(A)
 
 
-Base.@propagate_inbounds _apply_ntshape_copy(data::AbstractVector{<:Real}, shape::NamedTupleShape) = shape(data)
+Base.@propagate_inbounds _apply_ntshape_copy(data::AbstractVector{<:Number}, shape::NamedTupleShape) = shape(data)
 
 
-Base.@propagate_inbounds _apply_ntshape_copy(data::AbstractArray{<:AbstractVector{<:Real}}, shape::NamedTupleShape) =
+Base.@propagate_inbounds _apply_ntshape_copy(data::AbstractArray{<:AbstractVector{<:Number}}, shape::NamedTupleShape) =
     ShapedAsNTArray(data, shape)
 
 Base.getindex(A::ShapedAsNTArray, idxs...) = _apply_ntshape_copy(getindex(_data(A), idxs...), _elshape(A))
@@ -742,10 +742,10 @@ _flat_accessor(va::ValueAccessor) = ValueAccessor(ArrayShape{Real}(va.len), va.o
 # Columns of nested named tuples are ShapedAsNTArrays over the columns of the
 # flat data of the nested shape:
 
-Base.Broadcast.broadcasted(::typeof(getindex), A::AbstractArray{<:AbstractVector{<:Real}}, acc::Ref{<:NamedTupleAccessor}) =
+Base.Broadcast.broadcasted(::typeof(getindex), A::AbstractArray{<:AbstractVector{<:Number}}, acc::Ref{<:NamedTupleAccessor}) =
     ShapedAsNTArray(getindex.(A, Ref(_flat_accessor(acc[]))), acc[].shape)
 
-Base.Broadcast.broadcasted(::typeof(view), A::AbstractArray{<:AbstractVector{<:Real}}, acc::Ref{<:NamedTupleAccessor}) =
+Base.Broadcast.broadcasted(::typeof(view), A::AbstractArray{<:AbstractVector{<:Number}}, acc::Ref{<:NamedTupleAccessor}) =
     ShapedAsNTArray(view.(A, Ref(_flat_accessor(acc[]))), acc[].shape)
 
 

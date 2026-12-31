@@ -1,0 +1,54 @@
+# This file is a part of ValueShapes.jl, licensed under the MIT License (MIT).
+
+# Must be set before Reactant loads XLA, which otherwise grabs most GPU memory:
+haskey(ENV, "XLA_REACTANT_GPU_MEM_FRACTION") || (ENV["XLA_REACTANT_GPU_MEM_FRACTION"] = "0.4")
+
+using ValueShapes
+using Test
+
+using ArraysOfArrays
+import GPUArraysCore
+import Reactant
+
+# CPU is available everywhere and sufficient to test tracing compatibility:
+Reactant.set_default_backend("cpu")
+
+# Top-level functions, Reactant traces them more reliably than closures:
+_rct_shape() = NamedTupleShape(
+    a = ScalarShape{Real}(), b = ArrayShape{Real}(2, 3), c = ConstValueShape(42),
+    d = NamedTupleShape(e = ScalarShape{Real}(), f = ArrayShape{Real}(2))
+)
+
+_rct_f_fields(v) = v.a^2 + sum(abs2, v.b) * v.c + v.d.e * sum(v.d.f)
+_rct_f_nt(x) = _rct_f_fields(_rct_shape()(x))
+_rct_f_snt(x) = _rct_f_fields(ShapedAsNT(x, _rct_shape()))
+_rct_f_acc(x) = (vs = _rct_shape(); vs.a(x)^2 + sum(abs2, vs.b(x)) + vs.d(x).e)
+_rct_f_scalar(x) = ScalarShape{Real}()(x)^2
+_rct_f_batch(M) = (X = _rct_shape().(nestedview(M)); sum(X.a .* X.d.e) + sum(flatview(X.b)) + sum(flatview(X.d.f)))
+_rct_f_unshaped(M) = 2 .* flatview(unshaped.(_rct_shape().(nestedview(M))))
+
+@testset "reactant" begin
+    # As in scripts, where Reactant doesn't allow scalar indexing of traced arrays:
+    GPUArraysCore.allowscalar(false)
+
+    n = totalndof(_rct_shape())
+    x = Float32.(1:n) ./ 4
+    xr = Reactant.to_rarray(x)
+
+    @testset "$f" for f in (_rct_f_nt, _rct_f_snt, _rct_f_acc)
+        f_compiled = Reactant.@compile f(xr)
+        @test Float32(f_compiled(xr)) ≈ f(x)
+    end
+
+    x1 = Float32[3]
+    x1r = Reactant.to_rarray(x1)
+    f_scalar_compiled = Reactant.@compile _rct_f_scalar(x1r)
+    @test Float32(f_scalar_compiled(x1r)) ≈ _rct_f_scalar(x1)
+
+    M = reshape(Float32.(1:5n) ./ 16, n, 5)
+    Mr = Reactant.to_rarray(M)
+    f_batch_compiled = Reactant.@compile _rct_f_batch(Mr)
+    @test Float32(f_batch_compiled(Mr)) ≈ _rct_f_batch(M)
+    f_unshaped_compiled = Reactant.@compile _rct_f_unshaped(Mr)
+    @test Array(f_unshaped_compiled(Mr)) ≈ _rct_f_unshaped(M)
+end

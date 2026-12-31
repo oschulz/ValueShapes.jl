@@ -41,7 +41,7 @@ Base.length(shape::ArrayShape) = prod(size(shape))
 @inline default_unshaped_eltype(shape::ArrayShape{T}) where {T} =
     default_unshaped_eltype(_valshapeoftype(T))
 
-@inline shaped_type(shape::ArrayShape{T,N}, ::Type{U}) where {T,N,U<:Real} =
+@inline shaped_type(shape::ArrayShape{T,N}, ::Type{U}) where {T,N,U<:Number} =
     Array{shaped_type(_valshapeoftype(T),U),N}
 
 
@@ -96,7 +96,7 @@ end
 replace_const_shapes(f::Function, shape::ArrayShape) = shape
 
 
-@inline function _apply_shape_to_data(shape::ArrayShape{<:Real,1}, data::AbstractVector{<:Real})
+@inline function _apply_shape_to_data(shape::ArrayShape{<:Real,1}, data::AbstractVector{<:Number})
     @boundscheck _checkcompat(shape, data)
     data
 end
@@ -108,13 +108,13 @@ const ArrayAccessor{T,N} = ValueAccessor{ArrayShape{T,N}} where {T,N}
 const RealScalarOrVectorAccessor = ValueAccessor{<:Union{ScalarShape{<:Real},ArrayShape{<:Real,1}}}
 
 
-Base.@propagate_inbounds function vs_getindex(data::AbstractVector{<:Real}, va::ArrayAccessor{<:Real})
+Base.@propagate_inbounds function vs_getindex(data::AbstractVector{<:Number}, va::ArrayAccessor{<:Real})
     @boundscheck checkbounds(data, va)
     copy(vs_unsafe_view(data, va))
 end
 
 Base.@propagate_inbounds function vs_getindex(
-    data::AbstractArray{<:Real,N},
+    data::AbstractArray{<:Number,N},
     idxs::Vararg{RealScalarOrVectorAccessor,N}
 ) where N
     idxs_mapped = map(view_idxs, axes(data), idxs)
@@ -122,14 +122,14 @@ Base.@propagate_inbounds function vs_getindex(
 end
 
 
-Base.@propagate_inbounds vs_unsafe_view(data::AbstractVector{<:Real}, va::ArrayAccessor{<:Real,1}) =
+Base.@propagate_inbounds vs_unsafe_view(data::AbstractVector{<:Number}, va::ArrayAccessor{<:Real,1}) =
     @inbounds view(data, view_idxs(axes(data, 1), va))
 
-Base.@propagate_inbounds vs_unsafe_view(data::AbstractVector{<:Real}, va::ArrayAccessor{<:Real,N}) where {N} =
+Base.@propagate_inbounds vs_unsafe_view(data::AbstractVector{<:Number}, va::ArrayAccessor{<:Real,N}) where {N} =
     reshape(@inbounds(view(data, view_idxs(axes(data, 1), va))), size(va.shape)...)
 
 Base.@propagate_inbounds function vs_unsafe_view(
-    data::AbstractArray{<:Real,N},
+    data::AbstractArray{<:Number,N},
     idxs::Vararg{RealScalarOrVectorAccessor,N}
 ) where N
     idxs_mapped = map(view_idxs, axes(data), idxs)
@@ -143,13 +143,13 @@ _check_value_length(v::AbstractArray, n::Integer) =
     length(v) == n || throw(DimensionMismatch("tried to assign $(length(v)) elements to $n destinations"))
 _check_value_length(v, n::Integer) = nothing
 
-Base.@propagate_inbounds function vs_setindex!(data::AbstractVector{<:Real}, v, va::ArrayAccessor{<:Real})
+Base.@propagate_inbounds function vs_setindex!(data::AbstractVector{<:Number}, v, va::ArrayAccessor{<:Real})
     _check_value_length(v, va.len)
     setindex!(data, v, view_idxs(axes(data, 1), va))
 end
 
 Base.@propagate_inbounds function vs_setindex!(
-    data::AbstractArray{<:Real,N},
+    data::AbstractArray{<:Number,N},
     v,
     idxs::Vararg{RealScalarOrVectorAccessor,N}
 ) where N
@@ -159,18 +159,18 @@ Base.@propagate_inbounds function vs_setindex!(
 end
 
 
-Base.@propagate_inbounds function _bcasted_view(data::AbstractVector{<:AbstractVector{<:Real}}, va::ArrayAccessor)
+Base.@propagate_inbounds function _bcasted_view(data::AbstractVector{<:AbstractVector{<:Number}}, va::ArrayAccessor)
     _bcasted_view(convert(VectorOfSimilarVectors, data), va)
 end
 
-Base.@propagate_inbounds function _bcasted_view(data::AbstractArrayOfSimilarVectors{<:Real,N}, va::ArrayAccessor{T,1}) where {T,N}
+Base.@propagate_inbounds function _bcasted_view(data::AbstractArrayOfSimilarVectors{<:Number,N}, va::ArrayAccessor{T,1}) where {T,N}
     flat_data = flatview(data)
     idxs = view_idxs(axes(flat_data, 1), va)
     colons = map(_ -> :, Base.tail(axes(flat_data)))
     ArrayOfSimilarVectors(view(flat_data, idxs, colons...))
 end
 
-Base.@propagate_inbounds function _bcasted_view(data::AbstractArrayOfSimilarVectors{<:Real,N}, va::ArrayAccessor{T,M}) where {T,M,N}
+Base.@propagate_inbounds function _bcasted_view(data::AbstractArrayOfSimilarVectors{<:Number,N}, va::ArrayAccessor{T,M}) where {T,M,N}
     flat_data = flatview(data)
     idxs = view_idxs(axes(flat_data, 1), va)
     colons = map(_ -> :, Base.tail(axes(flat_data)))
@@ -178,10 +178,10 @@ Base.@propagate_inbounds function _bcasted_view(data::AbstractArrayOfSimilarVect
     ArrayOfSimilarArrays{eltype(fpview),M,N}(reshape(fpview, size(va.shape)..., size(data)...))
 end
 
-Base.Broadcast.broadcasted(::typeof(getindex), A::AbstractArrayOfSimilarVectors{<:Real,N}, acc::Ref{<:ArrayAccessor}) where N =
+Base.Broadcast.broadcasted(::typeof(getindex), A::AbstractArrayOfSimilarVectors{<:Number,N}, acc::Ref{<:ArrayAccessor}) where N =
     copy(_bcasted_view(A, acc[]))
 
-Base.Broadcast.broadcasted(::typeof(view), A::AbstractArrayOfSimilarVectors{<:Real,N}, acc::Ref{<:ArrayAccessor}) where N =
+Base.Broadcast.broadcasted(::typeof(view), A::AbstractArrayOfSimilarVectors{<:Number,N}, acc::Ref{<:ArrayAccessor}) where N =
     _bcasted_view(A, acc[])
 
 
@@ -190,7 +190,7 @@ function _bcasted_view_unchanged(data::AbstractArray{<:AbstractVector{T}}, shape
     data
 end
 
-Base.Broadcast.broadcasted(vs::ArrayShape{T,1}, A::AbstractArray{<:AbstractVector{<:Real},N}) where {T,N} =
+Base.Broadcast.broadcasted(vs::ArrayShape{T,1}, A::AbstractArray{<:AbstractVector{<:Number},N}) where {T,N} =
     _bcasted_view_unchanged(A, vs)
 
 

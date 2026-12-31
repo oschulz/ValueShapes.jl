@@ -20,6 +20,7 @@ Distributions = "31c24e10-a181-5473-b8eb-7969acd0382f"
 GPUArraysCore = "46192b85-c4d5-4398-a991-12ede77f4527"
 MeasureBase = "fa1605e6-acd5-459c-a1e6-7e635759db14"
 Mooncake = "da2b9cff-9c12-43a0-ae48-6db2b0edb7d6"
+Reactant = "3c362404-f566-11ee-1572-e11a4b42c853"
 ZygoteRules = "700de1a5-db45-46bc-99cf-38207098b444"
 
 [extensions]
@@ -29,6 +30,7 @@ ValueShapesDistributionsExt = "Distributions"
 ValueShapesGPUArraysCoreExt = "GPUArraysCore"
 ValueShapesMeasureBaseExt = "MeasureBase"
 ValueShapesMooncakeExt = "Mooncake"
+ValueShapesReactantExt = "Reactant"
 ValueShapesZygoteRulesExt = "ZygoteRules"
 
 [compat]
@@ -44,6 +46,7 @@ GPUArraysCore = "0.1, 0.2"
 InverseFunctions = "0.1"
 MeasureBase = "0.15"
 Mooncake = "0.5"
+Reactant = "0.2.274"
 Random = "1"
 Tables = "0.2, 1"
 TypedTables = "1.2"
