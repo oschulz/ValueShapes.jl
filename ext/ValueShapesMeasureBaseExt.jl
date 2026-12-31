@@ -4,6 +4,7 @@ module ValueShapesMeasureBaseExt
 
 using ValueShapes
 using ValueShapes: AbstractValueShape, ScalarShape, ArrayShape, ConstValueShape, NamedTupleShape
+using FunctionChains: fchainfs
 using InverseFunctions: inverse
 using Random: Xoshiro
 import MeasureBase
@@ -19,8 +20,13 @@ ValueShapes.varshape(μ::Dirac) = ConstValueShape(MeasureBase.atomof(μ))
 ValueShapes.varshape(μ::ProductMeasure{<:NamedTuple}) = NamedTupleShape(map(varshape, marginals(μ)))
 ValueShapes.varshape(μ::ProductMeasure{<:AbstractArray}) = _flat_shape(μ, mspace_flatsize(μ))
 ValueShapes.varshape(μ::PowerMeasure) = _flat_shape(μ, mspace_flatsize(μ))
-ValueShapes.varshape(μ::PushforwardMeasure{<:AbstractValueShape}) = MeasureBase.gettransform(μ)
+ValueShapes.varshape(μ::PushforwardMeasure) = _pushfwd_shape(μ, last(fchainfs(MeasureBase.gettransform(μ))))
 ValueShapes.varshape(μ::Union{DensityMeasure,AbstractWeightedMeasure,RestrictedMeasure}) = varshape(basemeasure(μ))
+
+# MeasureBase chains the transforms of nested pushforwards, the outermost
+# function sets the shape:
+_pushfwd_shape(μ, vs::AbstractValueShape) = vs
+_pushfwd_shape(μ, f) = _declared_shape(μ, mspace_flatsize(μ))
 
 _declared_shape(μ, ::Tuple{}) = ScalarShape{Real}()
 _declared_shape(μ, sz) = _flat_shape(μ, sz)

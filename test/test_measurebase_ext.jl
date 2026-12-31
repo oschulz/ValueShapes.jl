@@ -122,6 +122,9 @@ using MeasureBase: StdNormal, StdUniform, Dirac, asmeasure, productmeasure, test
         @test logdensityof(unshaped(asmeasure(Normal(0.5, 2.0))), [0.4]) ≈ logpdf(Normal(0.5, 2.0), 0.4)
         @test varshape(unshaped(μ)) == ArrayShape{Real}(3)
         @test logdensityof(varshape(μ)(unshaped(μ)), x) ≈ logdensityof(μ, x)
+        # MeasureBase chains the transforms of nested pushforwards, the outermost one sets the shape:
+        @test varshape(varshape(μ)(unshaped(μ))) == varshape(μ)
+        @test varshape(unshaped(varshape(μ)(StdNormal()^3))) == ArrayShape{Real}(3)
         @test unshaped(μ, varshape(μ)) == unshaped(μ)
         @test_throws ArgumentError unshaped(μ, ArrayShape{Real}(2))
         @test resultshape(transport_to(μ, StdNormal()^3), ArrayShape{Real}(3)) == varshape(μ)
