@@ -455,6 +455,19 @@ import Zygote, ForwardDiff
             f_sX = sX -> norm(flatview(unshaped.(sX)))
             @test unshaped.(Zygote.gradient(f_sX, sX)[1], Ref(gradient_shape(vs))) ≈ VectorOfSimilarVectors(ForwardDiff.gradient(X_flat -> f_sX(vs.(VectorOfSimilarVectors(X_flat))), flatview(X)))
         end
+
+        # Direct indexing of flat data with scalar, array and constant accessors:
+        let vs = NamedTupleShape(a = ScalarShape{Real}(), b = ArrayShape{Real}(2), c = ConstValueShape(4.2), d = ArrayShape{Real}(2, 2))
+            v = randn(totalndof(vs))
+            h_idx(z) = z[vs.a]^2 + sum(abs2, z[vs.b]) * z[vs.c] + sum(z[vs.d] * z[vs.d])
+            h_view(z) = view(z, vs.a)[]^2 + sum(abs2, view(z, vs.b)) * view(z, vs.c) + sum(view(z, vs.d) * view(z, vs.d))
+            h_call(z) = vs.a(z)^2 + sum(abs2, vs.b(z)) * vs.c(z) + sum(vs.d(z) * vs.d(z))
+            @test h_idx(v) ≈ h_view(v) ≈ h_call(v)
+            grad_ref = ForwardDiff.gradient(h_idx, v)
+            @testset "$h" for h in (h_idx, h_view, h_call)
+                @test Zygote.gradient(h, v)[1] ≈ grad_ref
+            end
+        end
     end
 
 
