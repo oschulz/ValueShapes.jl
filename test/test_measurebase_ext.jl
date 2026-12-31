@@ -106,6 +106,15 @@ using MeasureBase: StdNormal, StdUniform, Dirac, asmeasure, productmeasure, test
     end
 
     @testset "distributions as measures" begin
+        # Measures that wrap distributions have the shape of the distribution:
+        dists = (
+            Normal(0.3, 1.2), Poisson(4.0), MvNormal([0.1, 0.2], [1.0 0.2; 0.2 1.0]), Dirichlet([1.0, 2.0, 3.0]),
+            MatrixNormal(zeros(2, 3), [2.0 0.5; 0.5 1.0], Matrix(1.0I, 3, 3)), product_distribution([Exponential(1.3), Normal()]),
+        )
+        @testset "$(nameof(typeof(d)))" for d in dists
+            @test varshape(asmeasure(d)) == varshape(d)
+        end
+
         ntd = NamedTupleDist(a = Normal(0.3, 1.2), b = MvNormal([0.1, 0.2], [1.0 0.2; 0.2 1.0]), c = 2.5)
         m = asmeasure(ntd)
         @test m isa MeasureBase.ProductMeasure{<:NamedTuple}

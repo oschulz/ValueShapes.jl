@@ -9,15 +9,14 @@ using Distributions: Distribution
 using InverseFunctions: inverse
 using Random: Xoshiro
 import MeasureBase
-using MeasureBase: AbstractMeasure, AsMeasure, Dirac, ProductMeasure, PowerMeasure, PushforwardMeasure, TransportFunction
+using MeasureBase: AbstractMeasure, Dirac, ProductMeasure, PowerMeasure, PushforwardMeasure, TransportFunction
 using MeasureBase: DensityMeasure, AbstractWeightedMeasure, NoMSpaceElementSize, Bind
 using MeasureBase: asmeasure, productmeasure, pushfwd, testvalue, marginals, mspace_flatsize, boundmeasure, bindkernel
 
 # The shape of a measure's variates, structural where the measure declares
 # its variate layout, from a test value otherwise (real-valued shapes,
 # whatever the element type of the test value):
-ValueShapes.varshape(μ::AbstractMeasure) = _shape_of_value(testvalue(μ))
-ValueShapes.varshape(μ::AsMeasure{<:Distribution}) = varshape(Distribution(μ))
+ValueShapes.varshape(μ::AbstractMeasure) = _declared_shape(μ, mspace_flatsize(μ))
 ValueShapes.varshape(μ::Dirac) = ConstValueShape(MeasureBase.atomof(μ))
 ValueShapes.varshape(μ::ProductMeasure{<:NamedTuple}) = NamedTupleShape(map(varshape, marginals(μ)))
 ValueShapes.varshape(μ::ProductMeasure{<:AbstractArray}) = _flat_shape(μ, mspace_flatsize(μ))
@@ -25,6 +24,9 @@ ValueShapes.varshape(μ::PowerMeasure) = _flat_shape(μ, mspace_flatsize(μ))
 ValueShapes.varshape(μ::PushforwardMeasure{<:AbstractValueShape}) = MeasureBase.gettransform(μ)
 ValueShapes.varshape(μ::DensityMeasure) = varshape(MeasureBase.basemeasure(μ))
 ValueShapes.varshape(μ::AbstractWeightedMeasure) = varshape(MeasureBase.basemeasure(μ))
+
+_declared_shape(μ, ::Tuple{}) = ScalarShape{Real}()
+_declared_shape(μ, sz) = _flat_shape(μ, sz)
 
 _flat_shape(μ, sz) = ArrayShape{Real}(map(Int, Tuple(sz))...)
 _flat_shape(μ, ::NoMSpaceElementSize) = _shape_of_value(testvalue(μ))
