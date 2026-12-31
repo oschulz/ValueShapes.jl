@@ -108,7 +108,10 @@ const ArrayAccessor{T,N} = ValueAccessor{ArrayShape{T,N}} where {T,N}
 const RealScalarOrVectorAccessor = ValueAccessor{<:Union{ScalarShape{<:Real},ArrayShape{<:Real,1}}}
 
 
-Base.@propagate_inbounds vs_getindex(data::AbstractVector{<:Real}, va::ArrayAccessor{<:Real}) = copy(view(data, va))
+Base.@propagate_inbounds function vs_getindex(data::AbstractVector{<:Real}, va::ArrayAccessor{<:Real})
+    @boundscheck checkbounds(data, va)
+    copy(vs_unsafe_view(data, va))
+end
 
 Base.@propagate_inbounds function vs_getindex(
     data::AbstractArray{<:Real,N},

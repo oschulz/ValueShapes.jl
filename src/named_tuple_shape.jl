@@ -321,13 +321,17 @@ const NamedTupleAccessor = ValueAccessor{<:NamedTupleShape}
 # yields an alias of the data. Applying the accessor respects the value type
 # of the nested shape:
 
-Base.@propagate_inbounds vs_getindex(data::AbstractVector{<:Real}, va::NamedTupleAccessor) = view(data, va)[]
+Base.@propagate_inbounds function vs_getindex(data::AbstractVector{<:Real}, va::NamedTupleAccessor)
+    @boundscheck checkbounds(data, va)
+    vs_unsafe_view(data, va)[]
+end
 
 Base.@propagate_inbounds vs_unsafe_view(data::AbstractVector{<:Real}, va::NamedTupleAccessor) =
     ShapedAsNT(_flat_view(data, va), va.shape)
 
 Base.@propagate_inbounds function vs_setindex!(data::AbstractVector{<:Real}, v, va::NamedTupleAccessor)
-    view(data, va)[] = v
+    @boundscheck checkbounds(data, va)
+    vs_unsafe_view(data, va)[] = v
     data
 end
 

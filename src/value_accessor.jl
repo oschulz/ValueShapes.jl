@@ -18,7 +18,10 @@ The fields `shape`, `offset` and `len` are part of the API. `len` is the
 number of elements that the value takes up in the flat data array, equal to
 `totalndof(shape)`.
 
-A `ValueAccessor` can be used to index into a given flat data array.
+A `ValueAccessor` can be applied to a flat data array, or used to index into
+it. Indexing (`data[acc]`, `view(data, acc)`) is limited to array types that
+use the generic indexing of `Base`, applying the accessor (`acc(data)`) also
+works for arrays on other compute devices.
 
 Example:
 
@@ -54,7 +57,12 @@ Base.isequal(a::ValueAccessor, b::ValueAccessor) = isequal(a.shape, b.shape) && 
 # Base.isapprox(a::ValueAccessor, b::ValueAccessor) = ...
 Base.hash(x::ValueAccessor, h::UInt) = hash(x.len, hash(x.offset, hash(x.shape, hash(:ValueAccessor, hash(:ValueShapes, h)))))
 
-@inline _apply_accessor_to_data(acc::ValueAccessor, data::AbstractVector{<:Real}) = view(data, acc)
+# Calls the ValueShapes accessor functions directly, array types with
+# indexing methods of their own don't reach the accessor hooks into Base:
+Base.@propagate_inbounds function _apply_accessor_to_data(acc::ValueAccessor, data::AbstractVector{<:Real})
+    @boundscheck checkbounds(data, acc)
+    vs_unsafe_view(data, acc)
+end
 
 @inline function (acc::ValueAccessor)(data::AbstractVector{<:Real})
     _apply_accessor_to_data(acc, data)

@@ -13,6 +13,7 @@ Test.@testset "Package ValueShapes" begin
     include("test_functions.jl")
     include("test_distributions.jl")
     include("test_measurebase_ext.jl")
+    include("test_device_arrays.jl")
     # Mooncake's compilation latency on Julia v1.10 makes its tests impractically
     # slow, run them on newer Julia versions only:
     VERSION >= v"1.11" && include("test_mooncake.jl")

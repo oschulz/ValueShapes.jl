@@ -4,7 +4,7 @@ module ValueShapesChainRulesCoreExt
 
 using ValueShapes
 using ValueShapes: _adignore_call, _data, _valshape, _accessors, _AnySNTArray,
-    NamedTupleAccessor, _flat_view, _tuple_map
+    NamedTupleAccessor, ConstAccessor, _flat_view, _tuple_map, vs_getindex, vs_unsafe_view
 
 using ArgCheck
 using ArraysOfArrays
@@ -144,6 +144,10 @@ vs_cmp_pullback(ΔΩ) = (NoTangent(), NoTangent(), NoTangent())
 ChainRulesCore.rrule(::typeof(Base.:(==)), a::AbstractValueShape, b::AbstractValueShape) = (a == b, vs_cmp_pullback)
 ChainRulesCore.rrule(::typeof(Base.:(<=)), a::AbstractValueShape, b::AbstractValueShape) = (a <= b, vs_cmp_pullback)
 ChainRulesCore.rrule(::typeof(Base.:(>=)), a::AbstractValueShape, b::AbstractValueShape) = (a >= b, vs_cmp_pullback)
+
+# The constants of a shape take no part in differentiation:
+ChainRulesCore.@non_differentiable vs_getindex(::AbstractVector{<:Real}, ::ConstAccessor)
+ChainRulesCore.@non_differentiable vs_unsafe_view(::AbstractVector{<:Real}, ::ConstAccessor)
 
 
 # ShapedAsNT =================================================================

@@ -1,0 +1,62 @@
+# This file is a part of ValueShapes.jl, licensed under the MIT License (MIT).
+
+using ValueShapes
+using Test
+
+using ArraysOfArrays
+using JLArrays: jl
+import GPUArraysCore
+using GPUArraysCore: AnyGPUArray
+
+@testset "device arrays" begin
+    # JLArrays stand in for GPU arrays. Code that works on them without scalar
+    # indexing doesn't fall back to host implementations on a GPU:
+    GPUArraysCore.allowscalar(false)
+
+    vs = NamedTupleShape(
+        a = ScalarShape{Real}(), b = ArrayShape{Real}(2, 3), c = ConstValueShape(42),
+        d = NamedTupleShape(e = ScalarShape{Real}(), f = ArrayShape{Real}(2))
+    )
+    n = totalndof(vs)
+
+    on_host(x) = x
+    on_host(x::AbstractArray) = Array(x)
+    on_host(x::NamedTuple) = map(on_host, x)
+
+    @testset "single variates" begin
+        x_host = Float32.(1:n)
+        x = jl(x_host)
+
+        nt = @inferred vs(x)
+        @test on_host(nt) == vs(x_host)
+        @test nt.a isa Float32 && nt.d.e isa Float32
+        @test nt.b isa AnyGPUArray && nt.d.f isa AnyGPUArray
+
+        @test @inferred(vs.a(x)) === x_host[1]
+        @test vs.b(x) isa AnyGPUArray
+        @test Array(vs.b(x)) == vs.b(x_host)
+        @test on_host(vs.d(x)) == vs.d(x_host)
+        @test @inferred(ScalarShape{Real}()(jl(Float32[3]))) === 3f0
+
+        x_snt = ShapedAsNT(x, vs)
+        @test x_snt.a === x_host[1]
+        @test x_snt.c == 42
+        @test Array(x_snt.d.f) == x_host[9:10]
+        @test on_host(x_snt[]) == vs(x_host)
+        @test unshaped(x_snt) === x
+    end
+
+    @testset "batches" begin
+        M_host = reshape(Float32.(1:5n), n, 5)
+        X_host = vs.(nestedview(M_host))
+        X = vs.(nestedview(jl(M_host)))
+
+        @test Array(X.a) == X_host.a
+        @test Array(flatview(X.b)) == flatview(X_host.b)
+        @test Array(flatview(X.d.f)) == flatview(X_host.d.f)
+        @test X.c == X_host.c
+        @test on_host(X[2]) == X_host[2]
+        @test flatview(unshaped.(X)) isa AnyGPUArray
+        @test Array(flatview(unshaped.(X))) == M_host
+    end
+end

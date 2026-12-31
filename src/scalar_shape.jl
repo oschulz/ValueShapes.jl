@@ -98,7 +98,14 @@ replace_const_shapes(f::Function, shape::ScalarShape) = shape
 const ScalarAccessor{T} = ValueAccessor{ScalarShape{T}} where {T}
 
 # Scalar accessors should return value, not 0-dim array view:
-@inline _apply_accessor_to_data(acc::ScalarAccessor, data::AbstractVector{<:Real}) = getindex(data, acc)
+Base.@propagate_inbounds _apply_accessor_to_data(acc::ScalarAccessor, data::AbstractVector{<:Real}) = vs_getindex(data, acc)
+
+Base.@propagate_inbounds vs_getindex(data::AbstractVector{<:Real}, va::ScalarAccessor{<:Real}) =
+    _scalar_getindex(data, view_idxs(axes(data, 1), va))
+
+# Reads a single element. Array types that restrict scalar indexing have
+# methods of their own:
+Base.@propagate_inbounds _scalar_getindex(data::AbstractVector{<:Real}, i::Integer) = data[i]
 
 
 @inline view_idxs(idxs::AbstractUnitRange{<:Integer}, va::ScalarAccessor{<:Real}) = first(idxs) + va.offset
