@@ -8,7 +8,6 @@ using ValueShapes: _adignore_call, _data, _valshape, _accessors, _AnySNTArray,
 
 using ArgCheck
 using ArraysOfArrays
-using Distributions: UnivariateDistribution
 
 import ChainRulesCore
 import Tables
@@ -145,13 +144,6 @@ vs_cmp_pullback(ΔΩ) = (NoTangent(), NoTangent(), NoTangent())
 ChainRulesCore.rrule(::typeof(Base.:(==)), a::AbstractValueShape, b::AbstractValueShape) = (a == b, vs_cmp_pullback)
 ChainRulesCore.rrule(::typeof(Base.:(<=)), a::AbstractValueShape, b::AbstractValueShape) = (a <= b, vs_cmp_pullback)
 ChainRulesCore.rrule(::typeof(Base.:(>=)), a::AbstractValueShape, b::AbstractValueShape) = (a >= b, vs_cmp_pullback)
-
-
-# Distributions ==============================================================
-
-
-_unshaped_uv_pullback(ΔΩ) = NoTangent(), only(unthunk(ΔΩ).v)
-ChainRulesCore.rrule(::typeof(unshaped), d::UnivariateDistribution) = unshaped(d), _unshaped_uv_pullback
 
 
 # ShapedAsNT =================================================================

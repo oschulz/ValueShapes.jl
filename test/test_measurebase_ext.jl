@@ -106,7 +106,8 @@ using MeasureBase: StdNormal, StdUniform, Dirac, asmeasure, productmeasure, test
     end
 
     @testset "distributions as measures" begin
-        # Measures that wrap distributions have the shape of the distribution:
+        # Measures that wrap distributions have the shape of the distribution,
+        # constants in products of them have no degrees of freedom:
         dists = (
             Normal(0.3, 1.2), Poisson(4.0), MvNormal([0.1, 0.2], [1.0 0.2; 0.2 1.0]), Dirichlet([1.0, 2.0, 3.0]),
             MatrixNormal(zeros(2, 3), [2.0 0.5; 0.5 1.0], Matrix(1.0I, 3, 3)), product_distribution([Exponential(1.3), Normal()]),
@@ -114,24 +115,14 @@ using MeasureBase: StdNormal, StdUniform, Dirac, asmeasure, productmeasure, test
         @testset "$(nameof(typeof(d)))" for d in dists
             @test varshape(asmeasure(d)) == varshape(d)
         end
-
-        ntd = NamedTupleDist(a = Normal(0.3, 1.2), b = MvNormal([0.1, 0.2], [1.0 0.2; 0.2 1.0]), c = 2.5)
-        m = asmeasure(ntd)
-        @test m isa MeasureBase.ProductMeasure{<:NamedTuple}
-        @test varshape(m) == varshape(ntd)
-        x = (a = 0.4, b = [0.5, -0.2], c = 2.5)
-        @test logdensityof(m, x) ≈ logpdf(ntd, x)
-        @test logdensityof(m, (a = 0.4, b = [0.5, -0.2], c = 2.0)) == -Inf
-        nested = NamedTupleDist(a = ntd, b = Exponential(1.3))
-        m_nested = asmeasure(nested)
-        @test marginals(m_nested).a isa MeasureBase.ProductMeasure{<:NamedTuple}
-        @test varshape(m_nested) == varshape(nested)
-        @test getdof(m_nested) == totalndof(varshape(nested))
-        @test logdensityof(m_nested, (a = x, b = 0.7)) ≈ logpdf(nested, (a = x, b = 0.7))
-        rd = ReshapedDist(MvNormal(zeros(4), Matrix(I, 4, 4)), ArrayShape{Real}(2, 2))
-        X = [0.1 0.2; 0.3 0.4]
-        @test varshape(asmeasure(rd)) == ArrayShape{Real}(2, 2)
-        @test logdensityof(asmeasure(rd), X) ≈ logpdf(rd, X)
-        @test asmeasure(ConstValueDist(3.0)) == Dirac(3.0)
+        μ = productmeasure((a = asmeasure(Normal(0.3, 1.2)), b = asmeasure(MvNormal([0.1, 0.2], [1.0 0.2; 0.2 1.0])), c = Dirac(2.5)))
+        nested = productmeasure((a = μ, b = asmeasure(Exponential(1.3))))
+        vs_μ = NamedTupleShape(a = ScalarShape{Real}(), b = ArrayShape{Real}(2), c = ConstValueShape(2.5))
+        @test varshape(nested) == NamedTupleShape(a = vs_μ, b = ScalarShape{Real}())
+        @test getdof(nested) == totalndof(varshape(nested)) == 4
+        x = (a = (a = 0.4, b = [0.5, -0.2], c = 2.5), b = 0.7)
+        @test logdensityof(unshaped(nested), unshaped(x, varshape(nested))) ≈ logdensityof(nested, x)
+        @test logdensityof(ArrayShape{Real}(2, 2)(asmeasure(MvNormal(zeros(4), Matrix(1.0I, 4, 4)))), [0.1 0.2; 0.3 0.4]) ≈
+              logpdf(MvNormal(zeros(4), Matrix(1.0I, 4, 4)), [0.1, 0.3, 0.2, 0.4])
     end
 end

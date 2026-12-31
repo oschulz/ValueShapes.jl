@@ -3,7 +3,7 @@
 using ValueShapes
 using Test
 
-using ArraysOfArrays, Distributions, IntervalSets, Tables
+using ArraysOfArrays, Tables
 using LinearAlgebra: norm
 import Mooncake, ForwardDiff
 
@@ -22,19 +22,13 @@ _mooncake_gradient(f, x::AbstractVector{<:Real}) =
     vs = NamedTupleShape(ShapedAsNT, a = ScalarShape{Real}(), b = ArrayShape{Real}(2, 3), c = ConstValueShape(4.2))
     n = totalndof(vs)
 
-    dist = NamedTupleDist(ShapedAsNT, a = 5, b = Weibull(2, 1), c = -4..5, d = MvNormal([1.2 0.5; 0.5 2.1]), e = [Normal(1.1, 0.2)])
-    ud = unshaped(dist)
-
     nvs = NamedTupleShape(a = ScalarShape{Real}(), x = NamedTupleShape(b = ArrayShape{Real}(2), k = ConstValueShape(4.2), c = ScalarShape{Real}()))
     nn = totalndof(nvs)
-    ndist = NamedTupleDist(a = Normal(), x = (b = MvNormal([1.2 0.5; 0.5 2.1]), k = 4.2, c = Exponential()))
-    nud = unshaped(ndist)
 
     testcases = [
         (x -> vs(x).a + sum(vs(x).b) + vs(x).c, rand(n)),
         (x -> norm(unshaped(vs(x))), rand(n)),
         (x -> norm(unshaped(vs(x)[], vs)), rand(n)),
-        (x -> logpdf(ud, x), rand(length(ud))),
         (X_flat -> begin
             Y = vs.(VectorOfSimilarVectors(reshape(X_flat, n, 5)))
             cols = Tables.columns(Y)
@@ -46,7 +40,6 @@ _mooncake_gradient(f, x::AbstractVector{<:Real}) =
         end, rand(n * 5)),
         # Nested named tuples:
         (x -> nvs(x).a + sum(nvs(x).x.b) * nvs(x).x.c + nvs(x).x.k, rand(nn)),
-        (x -> logpdf(nud, x), rand(length(nud))),
         (X_flat -> begin
             Y = nvs.(VectorOfSimilarVectors(reshape(X_flat, nn, 3)))
             cols = Tables.columns(Y)

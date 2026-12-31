@@ -226,8 +226,21 @@ totalndof(::Missing) = missing
 
 
 """
+    varshape(d)::AbstractValueShape
+
+Get the value shape of the variates of a distribution or measure `d`.
+
+Supports `Distributions.Distribution` and `MeasureBase.AbstractMeasure`
+when Distributions or MeasureBase is loaded.
+"""
+function varshape end
+export varshape
+
+
+"""
     unshaped(x)::AbstractVector{<:Real}
     unshaped(x, shape::AbstractValueShape)::AbstractVector{<:Real}
+    unshaped(d)
 
 Retrieve the unshaped underlying data of x, assuming x is a structured view
 (based on some [`AbstractValueShape`](@ref)) of a flat/unstructured
@@ -252,6 +265,9 @@ x = shape(data)
 @assert unshaped(x.a) == view(data, 1:1)
 @assert unshaped(x.b) == view(data, 2:7)
 ```
+
+For a distribution or measure `d`, `unshaped(d)` is the equivalent of `d`
+over flat real-valued vectors, see [`varshape`](@ref).
 """
 function unshaped end
 export unshaped

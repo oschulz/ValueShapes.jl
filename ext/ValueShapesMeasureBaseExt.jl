@@ -4,14 +4,12 @@ module ValueShapesMeasureBaseExt
 
 using ValueShapes
 using ValueShapes: AbstractValueShape, ScalarShape, ArrayShape, ConstValueShape, NamedTupleShape
-using ValueShapes: NamedTupleDist, ConstValueDist, ReshapedDist, _distributions
-using Distributions: Distribution
 using InverseFunctions: inverse
 using Random: Xoshiro
 import MeasureBase
 using MeasureBase: AbstractMeasure, Dirac, ProductMeasure, PowerMeasure, PushforwardMeasure, TransportFunction
 using MeasureBase: DensityMeasure, AbstractWeightedMeasure, NoMSpaceElementSize, Bind
-using MeasureBase: asmeasure, productmeasure, pushfwd, testvalue, marginals, mspace_flatsize, boundmeasure, bindkernel
+using MeasureBase: pushfwd, testvalue, marginals, mspace_flatsize, boundmeasure, bindkernel
 
 # The shape of a measure's variates, structural where the measure declares
 # its variate layout, from a test value otherwise (real-valued shapes,
@@ -81,12 +79,5 @@ ValueShapes.unshaped(μ::AbstractMeasure, vs::ConstValueShape) = invoke(unshaped
 
 # Transports know the shape of their results:
 ValueShapes.resultshape(f::TransportFunction, ::AbstractValueShape) = varshape(MeasureBase.transport_target(f))
-
-# Named tuples of distributions are products of measures, constants are
-# Dirac measures, reshaped distributions are pushforwards through their
-# shape:
-MeasureBase.asmeasure(d::NamedTupleDist) = productmeasure(map(asmeasure, _distributions(d)))
-MeasureBase.asmeasure(d::ConstValueDist) = Dirac(d.value)
-MeasureBase.asmeasure(d::ReshapedDist) = pushfwd(d.shape, asmeasure(d.dist))
 
 end # module
