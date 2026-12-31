@@ -8,8 +8,8 @@ using InverseFunctions: inverse
 using Random: Xoshiro
 import MeasureBase
 using MeasureBase: AbstractMeasure, Dirac, ProductMeasure, PowerMeasure, PushforwardMeasure, TransportFunction
-using MeasureBase: DensityMeasure, AbstractWeightedMeasure, NoMSpaceElementSize, Bind
-using MeasureBase: pushfwd, testvalue, marginals, mspace_flatsize, boundmeasure, bindkernel
+using MeasureBase: DensityMeasure, AbstractWeightedMeasure, RestrictedMeasure, CombinedMeasure, NoMSpaceElementSize, Bind
+using MeasureBase: basemeasure, pushfwd, testvalue, marginals, mspace_flatsize, boundmeasure, bindkernel, combinedmeasures
 
 # The shape of a measure's variates, structural where the measure declares
 # its variate layout, from a test value otherwise (real-valued shapes,
@@ -20,8 +20,7 @@ ValueShapes.varshape(μ::ProductMeasure{<:NamedTuple}) = NamedTupleShape(map(var
 ValueShapes.varshape(μ::ProductMeasure{<:AbstractArray}) = _flat_shape(μ, mspace_flatsize(μ))
 ValueShapes.varshape(μ::PowerMeasure) = _flat_shape(μ, mspace_flatsize(μ))
 ValueShapes.varshape(μ::PushforwardMeasure{<:AbstractValueShape}) = MeasureBase.gettransform(μ)
-ValueShapes.varshape(μ::DensityMeasure) = varshape(MeasureBase.basemeasure(μ))
-ValueShapes.varshape(μ::AbstractWeightedMeasure) = varshape(MeasureBase.basemeasure(μ))
+ValueShapes.varshape(μ::Union{DensityMeasure,AbstractWeightedMeasure,RestrictedMeasure}) = varshape(basemeasure(μ))
 
 _declared_shape(μ, ::Tuple{}) = ScalarShape{Real}()
 _declared_shape(μ, sz) = _flat_shape(μ, sz)
@@ -63,6 +62,12 @@ end
 
 _vcat_length(::ScalarShape{<:Real}) = 1
 _vcat_length(vs::ArrayShape{<:Real,1}) = totalndof(vs)
+
+# Named tuples merged from two measures that don't form a product:
+function ValueShapes.varshape(μ::CombinedMeasure{typeof(merge)})
+    α, β = combinedmeasures(μ)
+    _combined_shape(merge, varshape(α), varshape(β))
+end
 
 # The measure over the flat vectors of its variates, and back:
 ValueShapes.unshaped(μ::AbstractMeasure) = _unshaped(μ, varshape(μ))

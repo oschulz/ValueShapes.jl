@@ -9,7 +9,7 @@ using Random: Xoshiro
 using InverseFunctions: inverse
 using Static: static
 using MeasureBase
-using MeasureBase: StdNormal, StdUniform, Dirac, asmeasure, productmeasure, testvalue, pushfwd, transport_to, mbind
+using MeasureBase: StdNormal, StdUniform, Dirac, asmeasure, productmeasure, testvalue, pushfwd, transport_to, mbind, mcombine, restrict
 
 @testset "MeasureBase extension" begin
     @testset "varshape" begin
@@ -29,6 +29,29 @@ using MeasureBase: StdNormal, StdUniform, Dirac, asmeasure, productmeasure, test
         @test varshape(μ) == NamedTupleShape(a = ScalarShape{Real}(), b = ArrayShape{Real}(2), c = ConstValueShape(1.5))
         @test totalndof(varshape(μ)) == 3
         @test varshape(mintegrate_exp(x -> 0.0, μ)) == varshape(μ)
+        # Restrictions have the shape of the restricted measure:
+        @test varshape(restrict(x -> x.a > 0, μ)) == varshape(μ)
+        @test varshape(restrict(x -> x.a > 0.5, pushfwd(varshape(μ), StdUniform()^3))) == varshape(μ)
+        @test varshape(productmeasure((p = restrict(x -> x.a > 0, μ), q = StdUniform()))) ==
+              NamedTupleShape(p = varshape(μ), q = ScalarShape{Real}())
+        @test varshape(restrict(x -> x[1] > 0, StdNormal()^3)) == ArrayShape{Real}(3)
+    end
+
+    @testset "combined measures" begin
+        # Measures that mcombine can't merge into a product are combined like their variates:
+        U = StdUniform()
+        α = productmeasure((a = U, c = Dirac(2.0)))
+        β = weightedmeasure(0.2, productmeasure((b = StdNormal()^2,)))
+        μ = mcombine(merge, α, β)
+        @test varshape(μ) == NamedTupleShape(a = ScalarShape{Real}(), c = ConstValueShape(2.0), b = ArrayShape{Real}(2))
+        @test getdof(μ) == totalndof(varshape(μ)) == 3
+        @test varshape(mcombine(merge, α, restrict(x -> x.b > 0, productmeasure((b = StdNormal(),))))) ==
+              NamedTupleShape(a = ScalarShape{Real}(), c = ConstValueShape(2.0), b = ScalarShape{Real}())
+        mvn = asmeasure(MvNormal(zeros(2), Matrix(1.0I, 2, 2)))
+        @test varshape(mcombine(vcat, U^2, mvn)) == ArrayShape{Real}(4)
+        @test varshape(mcombine(vcat, U, mvn)) == ArrayShape{Real}(3)
+        x = rand(Xoshiro(1), μ)
+        @test varshape(μ)(unshaped(x, varshape(μ))) == x
     end
 
     @testset "binds" begin
