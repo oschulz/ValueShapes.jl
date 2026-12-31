@@ -15,6 +15,12 @@ using Test
 
     @test @inferred(length(acc)) == length(getproperty(acc, :shape))
 
+    # The fields are part of the API:
+    @test acc.shape == ArrayShape{Real}(2, 3)
+    @test acc.offset == 2
+    @test acc.len == @inferred(totalndof(acc)) == 6
+    @test (1:9)[acc.offset .+ (1:acc.len)] == vec(data[acc])
+
     @test @inferred(ValueShapes.default_unshaped_eltype(acc)) == @inferred(ValueShapes.default_unshaped_eltype(getproperty(acc, :shape)))
 
     let acc2 = ValueAccessor(ArrayShape{Real}(2,3), 2), acc3 = ValueAccessor(ArrayShape{Real}(2,3), 3)

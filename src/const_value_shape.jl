@@ -15,6 +15,8 @@ Constructor:
     ConstValueShape(4.2)
     ConstValueShape([11 21; 12 22])
 
+The constant is available as the field `value`.
+
 Shapes of constant values have zero degrees of freedom (see
 [`totalndof`](@ref)).
 

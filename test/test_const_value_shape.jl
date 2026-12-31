@@ -20,6 +20,7 @@ using ArraysOfArrays
 
     data = [1 4; 3 2]
     shape = ConstValueShape([1 4; 3 2])
+    @test shape.value == data
 
     @test typeof(@inferred(Vector{Int32}(undef, shape))) == Vector{Int32}
     @test size(@inferred(Vector{Int32}(undef, shape))) == (0,)

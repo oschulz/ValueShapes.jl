@@ -14,6 +14,10 @@ Constructor:
 The offset is relative to the first index of a flat data array, so if
 the value is stored at the beginning of the array, the offset will be zero.
 
+The fields `shape`, `offset` and `len` are part of the API. `len` is the
+number of elements that the value takes up in the flat data array, equal to
+`totalndof(shape)`.
+
 A `ValueAccessor` can be used to index into a given flat data array.
 
 Example:
@@ -79,6 +83,8 @@ Base.checkindex(::Type{Bool}, inds::AbstractUnitRange, i::ValueAccessor) =
 
 
 valshape(va::ValueAccessor) = va.shape
+
+totalndof(va::ValueAccessor) = va.len
 
 # Would this be useful?
 # AbstractValueShape(va::ValueAccessor) = valshape(va)
