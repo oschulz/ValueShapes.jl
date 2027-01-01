@@ -113,3 +113,54 @@ flatview(Table(A).b) isa AbstractArray{Int}
 using DataFrames
 flatview(DataFrame(A).b) isa AbstractArray{Int}
 ```
+
+
+## Measures and distributions
+
+`varshape` returns the shape of the variates of a measure or a distribution.
+It supports the measures of
+[MeasureBase](https://github.com/JuliaMath/MeasureBase.jl) and the
+distributions of
+[Distributions](https://github.com/JuliaStats/Distributions.jl) when the
+respective package is loaded:
+
+```julia
+using MeasureBase
+
+μ = productmeasure((a = StdNormal(), b = StdUniform()^2, c = Dirac(4.2)))
+
+varshape(μ) == NamedTupleShape(
+    a = ScalarShape{Real}(),
+    b = ArrayShape{Real}(2),
+    c = ConstValueShape(4.2)
+)
+```
+
+`unshaped(μ)` is a measure over the flat representation of the variates of
+`μ`. In the other direction, applying a shape to a measure over flat variates
+results in a measure over shaped variates:
+
+```julia
+ν = unshaped(μ)
+varshape(ν) == ArrayShape{Real}(3)
+varshape(varshape(μ)(ν)) == varshape(μ)
+```
+
+Both are pushforward measures, see `MeasureBase.pushfwd`.
+
+
+## GPU arrays and Reactant
+
+Shapes and their accessors can also be applied to flat data on a GPU and to
+arrays traced by [Reactant](https://github.com/EnzymeAD/Reactant.jl):
+
+```julia
+x = parshapes(gpu_data)
+b = parshapes.b(gpu_data)
+```
+
+Array-valued components like `x.b` are views of the flat data and stay on its
+device. Scalar components like `x.a` become numbers on the host, or traced
+numbers with Reactant. Indexing flat data with an accessor
+(`gpu_data[parshapes.b]`, `view(gpu_data, parshapes.b)`) is limited to array
+types that use the generic indexing of Julia `Base`.
