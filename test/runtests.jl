@@ -24,7 +24,9 @@ Test.@testset "Package ValueShapes" begin
     include("test_functions.jl")
     include("test_distributions.jl")
     include("test_measurebase_ext.jl")
-    include("test_device_arrays.jl")
+    # JLArrays can't run kernels on 32-bit systems, its OpenCL backend lacks
+    # SPIR-V support there:
+    Sys.WORD_SIZE == 64 && include("test_device_arrays.jl")
     _test_reactant && include("test_reactant.jl")
     # Mooncake's compilation latency on Julia v1.10 makes its tests impractically
     # slow, run them on newer Julia versions only:
