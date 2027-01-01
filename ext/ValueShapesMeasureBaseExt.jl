@@ -68,6 +68,9 @@ end
 
 _vcat_length(::ScalarShape{<:Real}) = 1
 _vcat_length(vs::ArrayShape{<:Real,1}) = totalndof(vs)
+# Constants take up space in the combined vector like free components:
+_vcat_length(::ConstValueShape{<:Real}) = 1
+_vcat_length(vs::ConstValueShape{<:AbstractVector{<:Real}}) = length(vs.value)
 
 # Named tuples merged from two measures that don't form a product:
 function ValueShapes.varshape(μ::CombinedMeasure{typeof(merge)})

@@ -68,6 +68,9 @@ using MeasureBase: StdNormal, StdUniform, Dirac, asmeasure, productmeasure, test
         @test varshape(productmeasure((p = U, q = μ))) == NamedTupleShape(p = ScalarShape{Real}(), q = vs_μ)
         @test varshape(mbind(a -> U^2, U^1, vcat)) == ArrayShape{Real}(3)
         @test varshape(mbind(a -> U^2, U, vcat)) == ArrayShape{Real}(3)
+        # An array can't mark single elements as constant:
+        @test varshape(mbind(a -> Dirac(2.0), U, vcat)) == ArrayShape{Real}(2)
+        @test varshape(mbind(a -> Dirac([2.0, 3.0]), U^2, vcat)) == ArrayShape{Real}(4)
         @test varshape(mbind(f_β, U)) == varshape(f_β(0.5))
         # Binds with value-dependent secondary shapes have no fixed shape:
         counts = asmeasure(Poisson(1000.0))
