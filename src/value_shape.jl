@@ -2,6 +2,18 @@
 
 
 """
+    ValueShapes.RealNum
+
+Upper bound for the element types of flat data.
+
+Flat data consists of real numbers. The bound is `Number` instead of `Real`
+as some array types hold real numbers of types that are not subtypes of
+`Real`, arrays traced by Reactant for example.
+"""
+const RealNum = Number
+
+
+"""
     realnumtype(T::Type)
 
 Return the underlying numerical type of T that's a subtype of `Real`.
@@ -90,7 +102,7 @@ valshape(A) == ArrayShape{Float64}(2,3)
 
 Use
 
-    (shape::AbstractValueShape)(data::AbstractVector{<:Number})::eltype(shape)
+    (shape::AbstractValueShape)(data::AbstractVector{<:RealNum})::eltype(shape)
 
 to view a flat vector of anonymous real values
 as a value of the given shape:
@@ -171,7 +183,7 @@ function default_unshaped_eltype end
 
 
 """
-    ValueShapes.shaped_type(shape::AbstractValueShape, ::Type{T}) where {T<:Number}
+    ValueShapes.shaped_type(shape::AbstractValueShape, ::Type{T}) where {T<:RealNum}
     ValueShapes.shaped_type(shape::AbstractValueShape)
 
 Returns the type the will result from reshaping a real-valued vector (of
@@ -179,7 +191,7 @@ element type `T`, if specified) with `shape`.
 
 Subtypes of `AbstractValueShape` must implement
 
-    ValueShapes.shaped_type(shape::AbstractValueShape, ::Type{T}) where {T<:Number}
+    ValueShapes.shaped_type(shape::AbstractValueShape, ::Type{T}) where {T<:RealNum}
 """
 function shaped_type end
 
@@ -332,7 +344,7 @@ stripscalar(x::Ref) = x[]
 stripscalar(x::AbstractArray{T,0}) where T = x[]
 
 
-function _checkcompat(shape::AbstractValueShape, data::AbstractVector{<:Number})
+function _checkcompat(shape::AbstractValueShape, data::AbstractVector{<:RealNum})
     n_shape = totalndof(shape)
     n_data = length(eachindex(data))
     if n_shape != n_data
@@ -342,7 +354,7 @@ function _checkcompat(shape::AbstractValueShape, data::AbstractVector{<:Number})
 end
 
 
-function _checkcompat_inner(shape::AbstractValueShape, data::AbstractArray{<:AbstractVector{<:Number}})
+function _checkcompat_inner(shape::AbstractValueShape, data::AbstractArray{<:AbstractVector{<:RealNum}})
     n_shape = totalndof(shape)
     n_data = prod(innersize(data))
     if n_shape != n_data
@@ -352,13 +364,13 @@ function _checkcompat_inner(shape::AbstractValueShape, data::AbstractArray{<:Abs
 end
 
 
-@inline function _apply_shape_to_data(shape::AbstractValueShape, data::AbstractVector{<:Number})
+@inline function _apply_shape_to_data(shape::AbstractValueShape, data::AbstractVector{<:RealNum})
     @boundscheck _checkcompat(shape, data)
     _apply_accessor_to_data(ValueAccessor(shape, 0), data)
 end
 
 
-@inline function (shape::AbstractValueShape)(data::AbstractVector{<:Number})
+@inline function (shape::AbstractValueShape)(data::AbstractVector{<:RealNum})
     _apply_shape_to_data(shape, data)
 end
 
@@ -375,7 +387,7 @@ ArraysOfArrays.VectorOfSimilarVectors{T}(shape::AbstractValueShape) where {T<:Re
 
 
 # Specialize (::AbstractValueShape).(::AbstractVector{<:AbstractVector{<:Real}}):
-Base.Broadcast.broadcasted(vs::AbstractValueShape, A::AbstractArray{<:AbstractVector{<:Number},N}) where N =
+Base.Broadcast.broadcasted(vs::AbstractValueShape, A::AbstractArray{<:AbstractVector{<:RealNum},N}) where N =
     broadcast(view, A, Ref(ValueAccessor(vs, 0)))
 
 # Specialize unshaped for real vectors (semantically vectors of scalar-shaped values)

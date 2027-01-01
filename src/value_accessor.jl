@@ -59,12 +59,12 @@ Base.hash(x::ValueAccessor, h::UInt) = hash(x.len, hash(x.offset, hash(x.shape, 
 
 # Calls the ValueShapes accessor functions directly, array types with
 # indexing methods of their own don't reach the accessor hooks into Base:
-Base.@propagate_inbounds function _apply_accessor_to_data(acc::ValueAccessor, data::AbstractVector{<:Number})
+Base.@propagate_inbounds function _apply_accessor_to_data(acc::ValueAccessor, data::AbstractVector{<:RealNum})
     @boundscheck checkbounds(data, acc)
     vs_unsafe_view(data, acc)
 end
 
-@inline function (acc::ValueAccessor)(data::AbstractVector{<:Number})
+@inline function (acc::ValueAccessor)(data::AbstractVector{<:RealNum})
     _apply_accessor_to_data(acc, data)
 end
 
@@ -115,12 +115,12 @@ function view_idxs end
 
 # The flat part of a data vector that belongs to an accessor, independent of
 # the shape of the accessor:
-Base.@propagate_inbounds _flat_view(data::AbstractVector{<:Number}, va::ValueAccessor) =
+Base.@propagate_inbounds _flat_view(data::AbstractVector{<:RealNum}, va::ValueAccessor) =
     view(data, view_range(axes(data, 1), va))
 
 
 """
-    ValueShapes.vs_getindex(data::AbstractArray{<:Number}, idxs::ValueAccessor...)
+    ValueShapes.vs_getindex(data::AbstractArray{<:RealNum}, idxs::ValueAccessor...)
 
 Specialize `ValueShapes.vs_getindex` instead of `Base.getindex` for
 [`ValueShapes.ValueAccessor`](@ref)s, to avoid methods ambiguities with
@@ -139,7 +139,7 @@ Base.@propagate_inbounds Base._getindex(::IndexStyle, data::AbstractArray{<:Real
 
 
 """
-    ValueShapes.vs_unsafe_view(data::AbstractArray{<:Number}, idxs::ValueAccessor...)
+    ValueShapes.vs_unsafe_view(data::AbstractArray{<:RealNum}, idxs::ValueAccessor...)
 
 Specialize `ValueShapes.vs_unsafe_view` instead of `Base.view` or
 `Base.unsafe_view` for [`ValueShapes.ValueAccessor`](@ref)s, to avoid methods
@@ -158,7 +158,7 @@ Base.@propagate_inbounds Base.unsafe_view(data::AbstractArray{<:Real,3}, idx1::V
 
 
 """
-    ValueShapes.vs_setindex!(data::AbstractArray{<:Number}, v, idxs::ValueAccessor...)
+    ValueShapes.vs_setindex!(data::AbstractArray{<:RealNum}, v, idxs::ValueAccessor...)
 
 Specialize `ValueShapes.vs_setindex!` instead of `Base.setindex!` or for
 [`ValueShapes.ValueAccessor`](@ref)s, to avoid methods ambiguities with with

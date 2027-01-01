@@ -26,6 +26,7 @@ _rct_f_acc(x) = (vs = _rct_shape(); vs.a(x)^2 + sum(abs2, vs.b(x)) + vs.d(x).e)
 _rct_f_scalar(x) = ScalarShape{Real}()(x)^2
 _rct_f_batch(M) = (X = _rct_shape().(nestedview(M)); sum(X.a .* X.d.e) + sum(flatview(X.b)) + sum(flatview(X.d.f)))
 _rct_f_unshaped(M) = 2 .* flatview(unshaped.(_rct_shape().(nestedview(M))))
+_rct_f_flatbatch(M) = sum(flatview(ArrayShape{Real}(size(M, 1)).(nestedview(M))))
 
 @testset "reactant" begin
     # As in scripts, where Reactant doesn't allow scalar indexing of traced arrays:
@@ -51,4 +52,6 @@ _rct_f_unshaped(M) = 2 .* flatview(unshaped.(_rct_shape().(nestedview(M))))
     @test Float32(f_batch_compiled(Mr)) ≈ _rct_f_batch(M)
     f_unshaped_compiled = Reactant.@compile _rct_f_unshaped(Mr)
     @test Array(f_unshaped_compiled(Mr)) ≈ _rct_f_unshaped(M)
+    f_flatbatch_compiled = Reactant.@compile _rct_f_flatbatch(Mr)
+    @test Float32(f_flatbatch_compiled(Mr)) ≈ _rct_f_flatbatch(M)
 end

@@ -46,7 +46,7 @@ Base.hash(x::ConstValueShape, h::UInt) = hash(x.value, hash(:ConstValueShape, ha
 
 @inline default_unshaped_eltype(shape::ConstValueShape) = Int32
 
-@inline shaped_type(shape::ConstValueShape, ::Type{T}) where {T<:Number} = typeof(shape.value)
+@inline shaped_type(shape::ConstValueShape, ::Type{T}) where {T<:RealNum} = typeof(shape.value)
 
 
 @inline totalndof(::ConstValueShape) = 0
@@ -96,26 +96,26 @@ replace_const_shapes(f::Function, shape::ConstValueShape) = f(shape)
 const ConstAccessor{T,strict} = ValueAccessor{ConstValueShape{T,strict}}
 
 
-@inline vs_getindex(data::AbstractVector{<:Number}, va::ConstAccessor) = va.shape.value
+@inline vs_getindex(data::AbstractVector{<:RealNum}, va::ConstAccessor) = va.shape.value
 
-@inline vs_unsafe_view(::AbstractVector{<:Number}, va::ConstAccessor) = va.shape.value
+@inline vs_unsafe_view(::AbstractVector{<:RealNum}, va::ConstAccessor) = va.shape.value
 
 
-function vs_setindex!(data::AbstractVector{<:Number}, v, va::ConstAccessor{T,true}) where T
+function vs_setindex!(data::AbstractVector{<:RealNum}, v, va::ConstAccessor{T,true}) where T
     v == va.shape.value || throw(ArgumentError("Cannot set constant value to a different value"))
     data
 end
 
-function vs_setindex!(data::AbstractVector{<:Number}, v, va::ConstAccessor{T,false}) where T
+function vs_setindex!(data::AbstractVector{<:RealNum}, v, va::ConstAccessor{T,false}) where T
     data
 end
 
 
-@inline _bcasted_view(data::AbstractArrayOfSimilarVectors{<:Number,N}, va::ConstAccessor) where N =
+@inline _bcasted_view(data::AbstractArrayOfSimilarVectors{<:RealNum,N}, va::ConstAccessor) where N =
     Fill(va.shape.value, size(data)...)
 
-Base.Broadcast.broadcasted(::typeof(getindex), A::AbstractArrayOfSimilarVectors{<:Number,N}, acc::Ref{<:ConstAccessor}) where N =
+Base.Broadcast.broadcasted(::typeof(getindex), A::AbstractArrayOfSimilarVectors{<:RealNum,N}, acc::Ref{<:ConstAccessor}) where N =
     _bcasted_view(A, acc[])
 
-Base.Broadcast.broadcasted(::typeof(view), A::AbstractArrayOfSimilarVectors{<:Number,N}, acc::Ref{<:ConstAccessor}) where N =
+Base.Broadcast.broadcasted(::typeof(view), A::AbstractArrayOfSimilarVectors{<:RealNum,N}, acc::Ref{<:ConstAccessor}) where N =
     _bcasted_view(A, acc[])
