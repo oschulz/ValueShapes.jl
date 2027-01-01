@@ -39,12 +39,12 @@ import TypedTables
     @test typeof(@inferred(ScalarShape{Real}()([42]))) <: Integer
     @test @inferred(ScalarShape{Real}()([42])[]) == 42
 
-    @test @inferred (ScalarShape{Int}() <= ScalarShape{Real}()) == true
-    @test @inferred (ScalarShape{Real}() <= ScalarShape{Int}()) == false
-    @test @inferred (ScalarShape{Real}() >= ScalarShape{Int}()) == true
-    @test @inferred (ScalarShape{Real}() <= ArrayShape{Real}(1)) == false
-    @test @inferred (ArrayShape{Real}(3) <= ArrayShape{Real}(3, 1)) == false
-    @test @inferred (ScalarShape{Real}() >= ConstValueShape(4.2)) == false
+    @test @inferred(ScalarShape{Int}() <= ScalarShape{Real}()) == true
+    @test @inferred(ScalarShape{Real}() <= ScalarShape{Int}()) == false
+    @test @inferred(ScalarShape{Real}() >= ScalarShape{Int}()) == true
+    @test @inferred(ScalarShape{Real}() <= ArrayShape{Real}(1)) == false
+    @test @inferred(ArrayShape{Real}(3) <= ArrayShape{Real}(3, 1)) == false
+    @test @inferred(ScalarShape{Real}() >= ConstValueShape(4.2)) == false
 
     let shape = ScalarShape{Real}(), data = [4.2]
         @test @inferred(unshaped(shape(data), shape)) == data

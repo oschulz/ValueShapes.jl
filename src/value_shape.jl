@@ -27,8 +27,10 @@ realnumtype(::Type{<:Enum{T}}) where {T<:Real} = T
 realnumtype(::Type{<:AbstractArray{T}}) where {T} = realnumtype(T)
 realnumtype(::Type{<:NamedTuple{names,T}}) where {names,T} = realnumtype(T)
 
+# One call per element type, type inference doesn't follow a `map` over the
+# element types through several levels of nesting:
 @generated function realnumtype(::Type{T}) where {T<:Tuple}
-    :(promote_type(map(realnumtype, $((T.parameters...,)))...))
+    :(promote_type($((:(realnumtype($P)) for P in T.parameters)...)))
 end
 
 # Use a fake numtype for non-numerical types that may be used to express
