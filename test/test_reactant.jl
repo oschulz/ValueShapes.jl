@@ -54,4 +54,10 @@ _rct_f_flatbatch(M) = sum(flatview(ArrayShape{Real}(size(M, 1)).(nestedview(M)))
     @test Array(f_unshaped_compiled(Mr)) ≈ _rct_f_unshaped(M)
     f_flatbatch_compiled = Reactant.@compile _rct_f_flatbatch(Mr)
     @test Float32(f_flatbatch_compiled(Mr)) ≈ _rct_f_flatbatch(M)
+
+    # The real numbers of traced values are traced numbers:
+    R = Reactant.TracedRNumber{Float32}
+    @test realnumtype(R) == R
+    @test realnumtype(Reactant.TracedRArray{Float32,1}) == R
+    @test realnumtype(@NamedTuple{a::R, b::Reactant.TracedRArray{Float32,2}, c::Int}) == R
 end
