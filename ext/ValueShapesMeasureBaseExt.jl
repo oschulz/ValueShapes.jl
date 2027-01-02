@@ -3,7 +3,7 @@
 module ValueShapesMeasureBaseExt
 
 using ValueShapes
-using ValueShapes: AbstractValueShape, ScalarShape, ArrayShape, ConstValueShape, NamedTupleShape
+using ValueShapes: AbstractValueShape, ScalarShape, ArrayShape, ConstValueShape, NamedTupleShape, ShapedAsNT
 using FunctionChains: FunctionChain, fchainfs
 using InverseFunctions: inverse
 using Random: Xoshiro
@@ -119,6 +119,10 @@ ValueShapes.unshaped(μ::AbstractMeasure, vs::ConstValueShape) = invoke(unshaped
 _varsize(::ScalarShape{<:Real}) = ()
 _varsize(vs::ArrayShape{<:Real}) = size(vs)
 _varsize(::AbstractValueShape) = nothing
+
+# Keeps the constants of the shape as they are:
+MeasureBase.convert_realtype(::Type{T}, x::ShapedAsNT) where {T<:Real} =
+    ShapedAsNT(MeasureBase.convert_realtype(T, unshaped(x)), valshape(x))
 
 # Transports know the shape of their results:
 ValueShapes.resultshape(f::TransportFunction, ::AbstractValueShape) = varshape(MeasureBase.transport_target(f))

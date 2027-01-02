@@ -168,6 +168,20 @@ using MeasureBase: mspace_flatsize
         ρ_flat = restrict(x -> x[1] > 0, StdNormal()^3)
         @test Tuple(mspace_flatsize(ArrayShape{Real}(1, 3)(ρ_flat))) == (1, 3)
         @test Tuple(mspace_flatsize(ScalarShape{Real}()(restrict(x -> x[1] > 0, StdNormal()^1)))) == ()
+
+        # Shapes that return `ShapedAsNT`. Variates keep the constants of
+        # the shape, whatever their precision:
+        vs_snt = NamedTupleShape(ShapedAsNT, a = ScalarShape{Real}(), b = ArrayShape{Real}(2), c = ConstValueShape(0.1))
+        ν = vs_snt(StdNormal()^3)
+        x_snt = MeasureBase.convert_realtype(Float32, vs_snt([0.5, 1.5, 2.5]))
+        @test x_snt isa ShapedAsNT
+        @test unshaped(x_snt) isa Vector{Float32}
+        @test unshaped(x_snt) == [0.5, 1.5, 2.5]
+        @test valshape(x_snt) == vs_snt
+        @test x_snt.c === 0.1
+        x_rand = rand(Xoshiro(1), Float32, ν)
+        @test unshaped(x_rand) isa Vector{Float32}
+        @test logdensityof(ν, x_rand) ≈ logdensityof(StdNormal()^3, unshaped(x_rand))
     end
 
     @testset "distributions as measures" begin
