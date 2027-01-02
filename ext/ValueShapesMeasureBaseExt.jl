@@ -81,7 +81,7 @@ end
 # The measure over the flat vectors of its variates, and back:
 ValueShapes.unshaped(μ::AbstractMeasure) = _unshaped(μ, varshape(μ))
 _unshaped(μ, ::ArrayShape{<:Real,1}) = μ
-_unshaped(μ, vs::AbstractValueShape) = pushfwd(inverse(vs), μ)
+_unshaped(μ, vs::AbstractValueShape) = pushfwd(inverse(vs), μ; varsize = (totalndof(vs),))
 
 function ValueShapes.unshaped(μ::AbstractMeasure, vs::AbstractValueShape)
     varshape(μ) <= vs || throw(ArgumentError("Shape of the measure is not compatible with the given shape"))
@@ -89,7 +89,13 @@ function ValueShapes.unshaped(μ::AbstractMeasure, vs::AbstractValueShape)
 end
 ValueShapes.unshaped(μ::AbstractMeasure, vs::ConstValueShape) = invoke(unshaped, Tuple{AbstractMeasure,AbstractValueShape}, μ, vs)
 
-(vs::AbstractValueShape)(μ::AbstractMeasure) = pushfwd(vs, μ)
+(vs::AbstractValueShape)(μ::AbstractMeasure) = pushfwd(vs, μ; varsize = _varsize(vs))
+
+# The sizes of numbers and arrays are declared, so MeasureBase doesn't have
+# to learn them from a test value. Other variates have no size:
+_varsize(::ScalarShape{<:Real}) = ()
+_varsize(vs::ArrayShape{<:Real}) = size(vs)
+_varsize(::AbstractValueShape) = nothing
 
 # Transports know the shape of their results:
 ValueShapes.resultshape(f::TransportFunction, ::AbstractValueShape) = varshape(MeasureBase.transport_target(f))

@@ -10,6 +10,7 @@ using InverseFunctions: inverse
 using Static: static
 using MeasureBase
 using MeasureBase: StdNormal, StdUniform, Dirac, asmeasure, productmeasure, testvalue, pushfwd, transport_to, mbind, mcombine, restrict
+using MeasureBase: mspace_flatsize
 
 @testset "MeasureBase extension" begin
     @testset "varshape" begin
@@ -132,6 +133,15 @@ using MeasureBase: StdNormal, StdUniform, Dirac, asmeasure, productmeasure, test
         @test_throws ArgumentError unshaped(μ, ArrayShape{Real}(2))
         @test resultshape(transport_to(μ, StdNormal()^3), ArrayShape{Real}(3)) == varshape(μ)
         @test varshape(pushfwd(x -> 2 .* x, StdNormal()^2)) == ArrayShape{Real}(2)
+
+        # Flat and shaped measures declare the size of their variates, so
+        # their origin doesn't need to have a test value:
+        ρ = restrict(x -> x.a > 0, μ)
+        @test Tuple(mspace_flatsize(unshaped(ρ))) == (3,)
+        @test varshape(unshaped(ρ)) == ArrayShape{Real}(3)
+        ρ_flat = restrict(x -> x[1] > 0, StdNormal()^3)
+        @test Tuple(mspace_flatsize(ArrayShape{Real}(1, 3)(ρ_flat))) == (1, 3)
+        @test Tuple(mspace_flatsize(ScalarShape{Real}()(restrict(x -> x[1] > 0, StdNormal()^1)))) == ()
     end
 
     @testset "distributions as measures" begin
