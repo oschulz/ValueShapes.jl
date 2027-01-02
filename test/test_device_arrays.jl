@@ -56,8 +56,8 @@ using GPUArraysCore: AnyGPUArray
 
     @testset "batches" begin
         M_host = reshape(Float32.(1:5n), n, 5)
-        X_host = vs.(nestedview(M_host))
-        X = vs.(nestedview(jl(M_host)))
+        X_host = vs.(VectorOfSimilarVectors(M_host))
+        X = vs.(VectorOfSimilarVectors(jl(M_host)))
 
         @test Array(X.a) == X_host.a
         @test Array(flatview(X.b)) == flatview(X_host.b)
