@@ -17,12 +17,16 @@ using MeasureBase: boundmeasure, bindkernel, combinedmeasures
 # its variate layout, from a test value otherwise (real-valued shapes,
 # whatever the element type of the test value):
 ValueShapes.varshape(μ::AbstractMeasure) = _declared_shape(μ, mspace_flatsize(μ))
-ValueShapes.varshape(μ::Dirac) = ConstValueShape(MeasureBase.atomof(μ))
+ValueShapes.varshape(μ::Dirac) = _const_shape(MeasureBase.atomof(μ))
 ValueShapes.varshape(μ::ProductMeasure{<:NamedTuple}) = NamedTupleShape(map(varshape, marginals(μ)))
 ValueShapes.varshape(μ::Union{ProductMeasure{<:AbstractArray},PowerMeasure}) =
     _array_variate_shape(μ, mspace_elsize(μ), mspace_flatsize(μ))
 ValueShapes.varshape(μ::PushforwardMeasure) = _pushfwd_shape(μ, last(fchainfs(MeasureBase.gettransform(μ))))
 ValueShapes.varshape(μ::Union{DensityMeasure,AbstractWeightedMeasure,RestrictedMeasure}) = varshape(basemeasure(μ))
+
+# Named tuples of constants keep their structure:
+_const_shape(x) = ConstValueShape(x)
+_const_shape(x::NamedTuple) = NamedTupleShape(map(_const_shape, x))
 
 # The flat storage of an array of real numbers has the size of the array.
 # Arrays of arrays and arrays of named tuples have no shape:

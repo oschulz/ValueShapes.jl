@@ -36,6 +36,11 @@ using MeasureBase: mspace_flatsize
         @test varshape(productmeasure((p = restrict(x -> x.a > 0, μ), q = StdUniform()))) ==
               NamedTupleShape(p = varshape(μ), q = ScalarShape{Real}())
         @test varshape(restrict(x -> x[1] > 0, StdNormal()^3)) == ArrayShape{Real}(3)
+        # Named tuples of constants keep their structure:
+        @test varshape(Dirac((c = 2.0, d = (e = [1, 2],)))) ==
+              NamedTupleShape(c = ConstValueShape(2.0), d = NamedTupleShape(e = ConstValueShape([1, 2])))
+        @test varshape(productmeasure((c = Dirac(2.0),))) == NamedTupleShape(c = ConstValueShape(2.0))
+        @test isempty(MeasureBase.atomof(unshaped(Dirac((c = 2.0, tag = :red)))))
         # Arrays of arrays and arrays of named tuples have no shape:
         @test varshape(StdNormal()^0) == ArrayShape{Real}(0)
         @test_throws ArgumentError varshape((StdNormal()^2)^3)
@@ -63,6 +68,9 @@ using MeasureBase: mspace_flatsize
         @test varshape(mcombine(vcat, U, mvn)) == ArrayShape{Real}(3)
         x = rand(Xoshiro(1), μ)
         @test varshape(μ)(unshaped(x, varshape(μ))) == x
+        # Named tuples of constants merge like other named tuples:
+        @test varshape(mcombine(merge, α, productmeasure((d = Dirac(0.5),)))) ==
+              NamedTupleShape(a = ScalarShape{Real}(), c = ConstValueShape(2.0), d = ConstValueShape(0.5))
     end
 
     @testset "binds" begin
@@ -83,6 +91,8 @@ using MeasureBase: mspace_flatsize
         @test varshape(mbind(a -> Dirac(2.0), U, vcat)) == ArrayShape{Real}(2)
         @test varshape(mbind(a -> Dirac([2.0, 3.0]), U^2, vcat)) == ArrayShape{Real}(4)
         @test varshape(mbind(f_β, U)) == varshape(f_β(0.5))
+        @test varshape(mbind(a -> productmeasure((d = Dirac(0.5),)), productmeasure((a = U,)), merge)) ==
+              NamedTupleShape(a = ScalarShape{Real}(), d = ConstValueShape(0.5))
         # Binds with value-dependent secondary shapes have no fixed shape:
         counts = asmeasure(Poisson(1000.0))
         @test_throws ArgumentError varshape(mbind(n -> StdNormal()^n, counts))
