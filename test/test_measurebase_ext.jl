@@ -8,6 +8,7 @@ using LinearAlgebra
 using Random: Xoshiro
 using FunctionChains: fchain
 using InverseFunctions: inverse
+using OneTwoMany: firstarg, secondarg
 using Static: static
 using MeasureBase
 using MeasureBase: StdNormal, StdUniform, Dirac, asmeasure, productmeasure, testvalue, pushfwd, transport_to, mbind, mcombine, restrict
@@ -69,6 +70,11 @@ using MeasureBase: mspace_flatsize
         @test varshape(mcombine(vcat, U, mvn)) == ArrayShape{Real}(3)
         x = rand(Xoshiro(1), μ)
         @test varshape(μ)(unshaped(x, varshape(μ))) == x
+        # Measures that keep only one of the two variates have its shape, the
+        # other one doesn't need to have a shape:
+        ρ = restrict(>(0), StdNormal())
+        @test varshape(mcombine(firstarg, α, productmeasure((ρ, ρ)))) == varshape(α)
+        @test varshape(mcombine(secondarg, productmeasure((ρ, ρ)), α)) == varshape(α)
         # Named tuples of constants merge like other named tuples:
         @test varshape(mcombine(merge, α, productmeasure((d = Dirac(0.5),)))) ==
               NamedTupleShape(a = ScalarShape{Real}(), c = ConstValueShape(2.0), d = ConstValueShape(0.5))
@@ -94,12 +100,34 @@ using MeasureBase: mspace_flatsize
         @test varshape(mbind(f_β, U)) == varshape(f_β(0.5))
         @test varshape(mbind(a -> productmeasure((d = Dirac(0.5),)), productmeasure((a = U,)), merge)) ==
               NamedTupleShape(a = ScalarShape{Real}(), d = ConstValueShape(0.5))
+        # vcat flattens arrays and named tuples:
+        flattening = (
+            mbind(a -> StdNormal()^(2, 2), U, vcat),
+            mbind(a -> productmeasure((b = U, d = Dirac(2.0))), U^2, vcat),
+            mbind(a -> U^2, productmeasure((b = U, d = Dirac([2.0 3.0]), e = productmeasure((g = U^2,)))), vcat),
+            mbind(a -> U^length(a), (U^2)^3, vcat),
+            mbind(a -> Dirac((b = a,)), U, vcat),
+        )
+        @testset "vcat $i" for (i, μ_v) in enumerate(flattening)
+            @test varshape(μ_v) == ArrayShape{Real}(length(rand(Xoshiro(1), μ_v)))
+        end
+        # The parts only need to have a shape, not a test value:
+        @test varshape(mbind(a -> restrict(>(0), StdNormal()), U, vcat)) == ArrayShape{Real}(2)
+        # Binds that keep only one of the two variates have its shape, the
+        # other one doesn't need to have a shape:
+        tuples = productmeasure((U, U))
+        @test varshape(mbind(a -> U^2, tuples)) == ArrayShape{Real}(2)
+        @test varshape(mbind(a -> tuples, U^2, firstarg)) == ArrayShape{Real}(2)
         # Binds with value-dependent secondary shapes have no fixed shape:
         counts = asmeasure(Poisson(1000.0))
         @test_throws ArgumentError varshape(mbind(n -> StdNormal()^n, counts))
         @test_throws ArgumentError varshape(mbind(n -> StdNormal()^n, counts, vcat))
+        # MeasureBase turns binds of point masses into combined measures:
+        @test_throws ArgumentError varshape(mbind(a -> mbind(n -> StdNormal()^n, counts), Dirac(0.0), vcat))
         @test_throws ArgumentError varshape(mbind(a -> productmeasure((b = Dirac(a.a),)), productmeasure((a = U,)), merge))
         @test_throws ArgumentError varshape(mbind(a -> U, U, tuple))
+        # Merged named tuples must not share names:
+        @test_throws ArgumentError varshape(mbind(a -> Dirac((a = 2.0,)), productmeasure((a = U,)), merge))
     end
 
     @testset "flat layout" begin

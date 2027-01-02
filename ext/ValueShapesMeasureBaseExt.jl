@@ -6,12 +6,13 @@ using ValueShapes
 using ValueShapes: AbstractValueShape, ScalarShape, ArrayShape, ConstValueShape, NamedTupleShape, ShapedAsNT
 using FunctionChains: FunctionChain, fchainfs
 using InverseFunctions: inverse
+using OneTwoMany: firstarg, secondarg
 using Random: Xoshiro
 import MeasureBase
 using MeasureBase: AbstractMeasure, Dirac, ProductMeasure, PowerMeasure, PushforwardMeasure, TransportFunction
 using MeasureBase: DensityMeasure, AbstractWeightedMeasure, RestrictedMeasure, CombinedMeasure, NoMSpaceElementSize, Bind
 using MeasureBase: basemeasure, pushfwd, testvalue, marginals, mspace_elsize, mspace_flatsize
-using MeasureBase: boundmeasure, bindkernel, combinedmeasures
+using MeasureBase: boundmeasure, bindkernel, combinedmeasures, valuecombinator
 
 # The shape of a measure's variates, structural where the measure declares
 # its variate layout, from a test value otherwise (real-valued shapes,
@@ -62,44 +63,52 @@ _shape_of_value(x::AbstractArray) = eltype(x) <: Number ? valshape(x) : _throw_n
 _shape_of_value(x::NamedTuple) = NamedTupleShape(map(_shape_of_value, x))
 _shape_of_value(x) = valshape(x)
 
-# Binds have the shapes of their primary and secondary variates, combined
-# like the variates. They only have a fixed shape if the shape of the
-# secondary measure doesn't depend on the primary variate, this is checked
-# at the test value and at a random draw of the primary measure:
-function ValueShapes.varshape(μ::Bind)
-    _combined_shape(_bind_combinator(μ), varshape(boundmeasure(μ)), _secondary_shape(μ))
-end
+# Binds and combined measures combine the variates of two measures. Their
+# shapes follow from the value combinator and the two measures:
+ValueShapes.varshape(μ::Union{Bind,CombinedMeasure}) = _combined_shape(valuecombinator(μ), μ)
 
-function _secondary_shape(μ::Bind)
+# A measure that keeps only one of the two variates has its shape, the other
+# variate doesn't need to have a shape:
+_combined_shape(::typeof(firstarg), μ) = _of_primary(varshape, μ)
+_combined_shape(::typeof(secondarg), μ) = _of_secondary(varshape, μ)
+_combined_shape(::typeof(merge), μ) = _merged_shape(_of_primary(varshape, μ), _of_secondary(varshape, μ))
+_combined_shape(::typeof(vcat), μ) = ArrayShape{Real}(_of_primary(_vcat_length, μ) + _of_secondary(_vcat_length, μ))
+_combined_shape(f_c, μ) = throw(ArgumentError("Variate shapes of values combined via $f_c are not supported"))
+
+# A property of the primary and of the secondary measure:
+_of_primary(f, μ::CombinedMeasure) = f(first(combinedmeasures(μ)))
+_of_secondary(f, μ::CombinedMeasure) = f(last(combinedmeasures(μ)))
+_of_primary(f, μ::Bind) = f(boundmeasure(μ))
+
+# A bind only has a fixed shape if its secondary measure doesn't change the
+# shape of its variates with the primary variate. This is checked at the test
+# value and at a random draw of the primary measure:
+function _of_secondary(f, μ::Bind)
     α = boundmeasure(μ)
-    vs = varshape(_secondary_measure(μ, testvalue(α)))
-    vs == varshape(_secondary_measure(μ, rand(Xoshiro(0), α))) ||
-        throw(ArgumentError("Bind has no fixed variate shape, the shape of its secondary measure depends on the primary variate"))
-    return vs
+    y = f(_secondary_measure(μ, testvalue(α)))
+    y == f(_secondary_measure(μ, rand(Xoshiro(0), α))) ||
+        throw(ArgumentError("Bind has no fixed variate shape, the shape depends on the primary variate"))
+    return y
 end
 
-_bind_combinator(μ::Bind) = MeasureBase.valuecombinator(μ)
 _secondary_measure(μ::Bind, a) = MeasureBase.kernelmeasure(bindkernel(μ), a)
 
-_combined_shape(::typeof(MeasureBase.secondarg), ::AbstractValueShape, vs_b::AbstractValueShape) = vs_b
-_combined_shape(::typeof(merge), vs_a::NamedTupleShape, vs_b::NamedTupleShape) = merge(vs_a, vs_b)
-_combined_shape(::typeof(vcat), vs_a::AbstractValueShape, vs_b::AbstractValueShape) =
-    ArrayShape{Real}(_vcat_length(vs_a) + _vcat_length(vs_b))
-function _combined_shape(f_c, ::AbstractValueShape, ::AbstractValueShape)
-    throw(ArgumentError("Variate shapes of values combined via $f_c are not supported"))
+function _merged_shape(vs_a::NamedTupleShape, vs_b::NamedTupleShape)
+    isdisjoint(keys(vs_a), keys(vs_b)) || throw(ArgumentError("Can't merge variate shapes that share field names"))
+    merge(vs_a, vs_b)
 end
+_merged_shape(::AbstractValueShape, ::AbstractValueShape) =
+    throw(ArgumentError("Only variates with named tuple shapes can be merged"))
 
-_vcat_length(::ScalarShape{<:Real}) = 1
-_vcat_length(vs::ArrayShape{<:Real,1}) = totalndof(vs)
-# Constants take up space in the combined vector like free components:
-_vcat_length(::ConstValueShape{<:Real}) = 1
-_vcat_length(vs::ConstValueShape{<:AbstractVector{<:Real}}) = length(vs.value)
-
-# Named tuples merged from two measures that don't form a product:
-function ValueShapes.varshape(μ::CombinedMeasure{typeof(merge)})
-    α, β = combinedmeasures(μ)
-    _combined_shape(merge, varshape(α), varshape(β))
-end
+# The number of elements that vcat takes from a variate, it flattens arrays
+# and named tuples. Constants take up space like free components:
+_vcat_length(μ::AbstractMeasure) = _vcat_length(μ, mspace_flatsize(μ))
+_vcat_length(μ, sz) = prod(_int_size(sz))
+_vcat_length(μ, ::NoMSpaceElementSize) = _vcat_length(varshape(μ))
+_vcat_length(::Union{ScalarShape{<:Real},ConstValueShape{<:Real}}) = 1
+_vcat_length(vs::ArrayShape{<:Real}) = totalndof(vs)
+_vcat_length(vs::ConstValueShape{<:AbstractArray{<:Real}}) = length(vs.value)
+_vcat_length(vs::NamedTupleShape) = sum(acc -> _vcat_length(acc.shape), values(vs); init = 0)
 
 # The measure over the flat vectors of its variates, and back:
 ValueShapes.unshaped(μ::AbstractMeasure) = _unshaped(μ, varshape(μ))
