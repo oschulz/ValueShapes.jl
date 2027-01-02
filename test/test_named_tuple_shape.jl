@@ -54,6 +54,18 @@ import Zygote, ForwardDiff
         @test @inferred(unshaped(shape(data[1]), shape)) == data[1]
         @test @inferred(unshaped(sntshape(data[1]), sntshape)) == data[1]
 
+        # Constants are not part of the flat data, whatever their type:
+        cshape = NamedTupleShape(
+            a = ScalarShape{Float32}(), c = ConstValueShape(0.1), tag = ConstValueShape(:red),
+            n = NamedTupleShape(d = ConstValueShape("x"), e = ArrayShape{Float32}(2))
+        )
+        cx = (a = 0.5f0, c = 0.1, tag = :red, n = (d = "x", e = Float32[1, 2]))
+        @test unshaped(cx, cshape) isa Vector{Float32}
+        @test unshaped(cx, cshape) == Float32[0.5, 1, 2]
+        @test_throws ArgumentError unshaped(merge(cx, (tag = :blue,)), cshape)
+        # Nested named tuples may have their fields in another order:
+        @test unshaped(merge(cx, (n = (e = Float32[1, 2], d = "x"),)), cshape) isa Vector{Float32}
+
         @test shape[:y] == shape.y
 
         let flatdof = 0, accs = getproperty(shape, :_accessors)

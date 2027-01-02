@@ -15,16 +15,11 @@ using Base: @propagate_inbounds
 
 using ArgCheck
 using ArraysOfArrays
-using Distributions
 using ElasticArrays
 using FillArrays
 using InverseFunctions
-using Random
-using Statistics
-using StatsBase
 
 import Adapt
-import IntervalSets
 import Tables
 import TypedTables
 
@@ -36,9 +31,5 @@ include("array_shape.jl")
 include("const_value_shape.jl")
 include("named_tuple_shape.jl")
 include("functions.jl")
-include("distributions.jl")
-include("const_value_dist.jl")
-include("named_tuple_dist.jl")
-include("reshaped_dist.jl")
 
 end # module

@@ -186,7 +186,7 @@ valshape(x::NamedTuple) = NamedTupleShape(NamedTuple, map(valshape, x))
 function unshaped(x::NamedTuple{names}, shape::NamedTupleShape{names}) where names
     # ToDo: Improve performance of return type inference
     T = default_unshaped_eltype(shape)
-    U = default_unshaped_eltype(valshape(x))
+    U = _unshaped_eltype(x, shape)
     R = promote_type(T, U)
 
     x_unshaped = Vector{R}(undef, totalndof(shape)...)
@@ -194,6 +194,14 @@ function unshaped(x::NamedTuple{names}, shape::NamedTupleShape{names}) where nam
     sntshape(x_unshaped)[] = x
     x_unshaped
 end
+
+# The element type that flat data needs to hold a value. The values of
+# constants are not part of the flat data:
+_unshaped_eltype(x, ::AbstractValueShape) = default_unshaped_eltype(valshape(x))
+_unshaped_eltype(x, shape::ConstValueShape) = default_unshaped_eltype(shape)
+_unshaped_eltype(x, acc::ValueAccessor) = _unshaped_eltype(x, acc.shape)
+_unshaped_eltype(x::NamedTuple, shape::NamedTupleShape{names}) where names =
+    _multi_promote_type(map(_unshaped_eltype, values(NamedTuple{names}(x)), values(shape))...)
 
 function unshaped(x::AbstractArray{<:NamedTuple{names},0}, shape::NamedTupleShape{names}) where names
     unshaped(x[], shape)
@@ -209,12 +217,12 @@ end
 """
     ShapedAsNT{names,...}
 
-View of an `AbstractVector{<:Real}` as a mutable named tuple (though not a
+View of an `AbstractVector{<:RealNum}` as a mutable named tuple (though not a
 `NamedTuple`, exactly), according to a specified [`NamedTupleShape`](@ref).
 
 Constructors:
 
-    ShapedAsNT(data::AbstractVector{<:Real}, shape::NamedTupleShape)
+    ShapedAsNT(data::AbstractVector{<:RealNum}, shape::NamedTupleShape)
 
     shape(data)
 
@@ -246,15 +254,15 @@ shape. `view(data, acc)` with a nested accessor always yields a `ShapedAsNT`,
 
 See also [`ShapedAsNTArray`](@ref).
 """
-struct ShapedAsNT{names,D<:AbstractVector{<:Real},S<:NamedTupleShape{names}}
+struct ShapedAsNT{names,D<:AbstractVector{<:RealNum},S<:NamedTupleShape{names}}
     __internal_data::D
     __internal_valshape::S
 
-    function ShapedAsNT{names,D,S}(__internal_data::D, __internal_valshape::S) where {names,D<:AbstractVector{<:Real},S<:NamedTupleShape{names}}
+    function ShapedAsNT{names,D,S}(__internal_data::D, __internal_valshape::S) where {names,D<:AbstractVector{<:RealNum},S<:NamedTupleShape{names}}
         new{names,D,S}(__internal_data, __internal_valshape)
     end
 
-    Base.@propagate_inbounds function ShapedAsNT(data::D, shape::S) where {T<:Real,D<:AbstractVector{T},names,S<:NamedTupleShape{names}}
+    Base.@propagate_inbounds function ShapedAsNT(data::D, shape::S) where {T<:RealNum,D<:AbstractVector{T},names,S<:NamedTupleShape{names}}
         @boundscheck _checkcompat(shape, data)
         fixed_shape = _snt_ntshape(shape)
         new{names,D,typeof(fixed_shape)}(data, fixed_shape)
@@ -275,14 +283,14 @@ _tuple_map(f::F, ::Tuple{}, ::Tuple{}, args::Vararg{Any,N}) where {F,N} = ()
 _tuple_map(f::F, xs::Tuple, accs::Tuple, args::Vararg{Any,N}) where {F,N} =
     (f(first(xs), first(accs), args...), _tuple_map(f, Base.tail(xs), Base.tail(accs), args...)...)
 
-_shaped_types(::Tuple{}, ::Type{T}) where {T<:Real} = ()
-@inline _shaped_types(accs::Tuple, ::Type{T}) where {T<:Real} =
+_shaped_types(::Tuple{}, ::Type{T}) where {T<:RealNum} = ()
+@inline _shaped_types(accs::Tuple, ::Type{T}) where {T<:RealNum} =
     (shaped_type(first(accs).shape, T), _shaped_types(Base.tail(accs), T)...)
 
-@inline shaped_type(shape::NamedTupleShape{names,AT,<:NamedTuple}, ::Type{T}) where {names,AT,T<:Real} =
+@inline shaped_type(shape::NamedTupleShape{names,AT,<:NamedTuple}, ::Type{T}) where {names,AT,T<:RealNum} =
     NamedTuple{names,Tuple{_shaped_types(values(_accessors(shape)), T)...}}
 
-@inline shaped_type(shape::NamedTupleShape{names,AT,<:ShapedAsNT}, ::Type{T}) where {names,AT,T<:Real} =
+@inline shaped_type(shape::NamedTupleShape{names,AT,<:ShapedAsNT}, ::Type{T}) where {names,AT,T<:RealNum} =
     ShapedAsNT{names,Vector{T},typeof(shape)}
 
 
@@ -294,11 +302,11 @@ _shaped_types(::Tuple{}, ::Type{T}) where {T<:Real} = ()
 
 
 Base.@propagate_inbounds (shape::NamedTupleShape{names,AT,<:NamedTuple})(
-    data::AbstractVector{<:Real}
+    data::AbstractVector{<:RealNum}
 ) where {names,AT} = ShapedAsNT(data, shape)[]
 
 Base.@propagate_inbounds (shape::NamedTupleShape{names,AT,<:ShapedAsNT})(
-    data::AbstractVector{<:Real}
+    data::AbstractVector{<:RealNum}
 ) where {names,AT} = ShapedAsNT(data, shape)
 
 
@@ -321,17 +329,21 @@ const NamedTupleAccessor = ValueAccessor{<:NamedTupleShape}
 # yields an alias of the data. Applying the accessor respects the value type
 # of the nested shape:
 
-Base.@propagate_inbounds vs_getindex(data::AbstractVector{<:Real}, va::NamedTupleAccessor) = view(data, va)[]
+Base.@propagate_inbounds function vs_getindex(data::AbstractVector{<:RealNum}, va::NamedTupleAccessor)
+    @boundscheck checkbounds(data, va)
+    vs_unsafe_view(data, va)[]
+end
 
-Base.@propagate_inbounds vs_unsafe_view(data::AbstractVector{<:Real}, va::NamedTupleAccessor) =
+Base.@propagate_inbounds vs_unsafe_view(data::AbstractVector{<:RealNum}, va::NamedTupleAccessor) =
     ShapedAsNT(_flat_view(data, va), va.shape)
 
-Base.@propagate_inbounds function vs_setindex!(data::AbstractVector{<:Real}, v, va::NamedTupleAccessor)
-    view(data, va)[] = v
+Base.@propagate_inbounds function vs_setindex!(data::AbstractVector{<:RealNum}, v, va::NamedTupleAccessor)
+    @boundscheck checkbounds(data, va)
+    vs_unsafe_view(data, va)[] = v
     data
 end
 
-Base.@propagate_inbounds _apply_accessor_to_data(acc::NamedTupleAccessor, data::AbstractVector{<:Real}) =
+Base.@propagate_inbounds _apply_accessor_to_data(acc::NamedTupleAccessor, data::AbstractVector{<:RealNum}) =
     acc.shape(_flat_view(data, acc))
 
 
@@ -354,7 +366,7 @@ Base.@propagate_inbounds function Base.setproperty!(A::ShapedAsNT, p::Symbol, x)
     data = _data(A)
     shape = _valshape(A)
     va = getproperty(_accessors(shape), p)
-    setindex!(data, x, va)
+    vs_setindex!(data, x, va)
     A
 end
 
@@ -447,7 +459,7 @@ function Base.convert(::Type{ShapedAsNT{names,D_a,S}}, A::ShapedAsNT{names,D_b,S
     ShapedAsNT{names,D_a,S}(convert(D_a,_data(A)), valshape(A))
 end
 
-realnumtype(::Type{<:ShapedAsNT{<:Any,<:AbstractArray{T}}}) where {T<:Real} = T
+realnumtype(::Type{<:ShapedAsNT{<:Any,<:AbstractArray{T}}}) where {T} = realnumtype(T)
 
 stripscalar(A::ShapedAsNT) = A[]
 
@@ -482,7 +494,7 @@ end
 """
     ShapedAsNTArray{T<:NamedTuple,...} <: AbstractArray{T,N}
 
-View of an `AbstractArray{<:AbstractVector{<:Real},N}` as an array of
+View of an `AbstractArray{<:AbstractVector{<:RealNum},N}` as an array of
 `NamedTuple`s, according to a specified [`NamedTupleShape`](@ref).
 
 `ShapedAsNTArray` implements the `Tables` API.
@@ -490,7 +502,7 @@ View of an `AbstractArray{<:AbstractVector{<:Real},N}` as an array of
 Constructors:
 
     ShapedAsNTArray(
-        data::AbstractArray{<:AbstractVector{<:Real}},
+        data::AbstractArray{<:AbstractVector{<:RealNum}},
         shape::NamedTupleShape
     )
 
@@ -528,7 +540,7 @@ columns, they are views that alias the data of `Y`.
 a copy the data, using a memory layout as contiguous as possible for each
 column.
 """
-struct ShapedAsNTArray{T,N,D<:AbstractArray{<:AbstractVector{<:Real},N},S<:NamedTupleShape} <: AbstractArray{T,N}
+struct ShapedAsNTArray{T,N,D<:AbstractArray{<:AbstractVector{<:RealNum},N},S<:NamedTupleShape} <: AbstractArray{T,N}
     __internal_data::D
     __internal_elshape::S
 end
@@ -536,13 +548,13 @@ end
 export ShapedAsNTArray
 
 
-function ShapedAsNTArray(data::D, shape::S) where {N,T<:Real,D<:AbstractArray{<:AbstractVector{T},N},S<:NamedTupleShape}
+function ShapedAsNTArray(data::D, shape::S) where {N,T<:RealNum,D<:AbstractArray{<:AbstractVector{T},N},S<:NamedTupleShape}
     NT_T = shaped_type(shape, T)
     ShapedAsNTArray{NT_T,N,D,S}(data, shape)
 end
 
 
-Base.Broadcast.broadcasted(vs::NamedTupleShape, A::AbstractArray{<:AbstractVector{<:Real}}) =
+Base.Broadcast.broadcasted(vs::NamedTupleShape, A::AbstractArray{<:AbstractVector{<:RealNum}}) =
     ShapedAsNTArray(A, vs)
 
 
@@ -551,7 +563,7 @@ Base.Broadcast.broadcasted(vs::NamedTupleShape, A::AbstractArray{<:AbstractVecto
 
 @inline elshape(A::ShapedAsNTArray) = _elshape(A)
 
-realnumtype(::Type{<:ShapedAsNTArray{<:Any,N,<:AbstractArray{<:AbstractArray{T}}}}) where {T<:Real,N} = T
+realnumtype(::Type{<:ShapedAsNTArray{<:Any,N,<:AbstractArray{<:AbstractArray{T}}}}) where {T,N} = realnumtype(T)
 
 
 Base.Broadcast.broadcasted(::typeof(identity), A::ShapedAsNTArray) = A
@@ -604,10 +616,10 @@ Base.convert(::Type{ShapedAsNT}, A::ShapedAsNTArray{T,0}) where T = ShapedAsNT(A
 Base.convert(::Type{ShapedAsNT{names}}, A::ShapedAsNTArray{<:NamedTuple{names},0}) where names = ShapedAsNT{names}(A)
 
 
-Base.@propagate_inbounds _apply_ntshape_copy(data::AbstractVector{<:Real}, shape::NamedTupleShape) = shape(data)
+Base.@propagate_inbounds _apply_ntshape_copy(data::AbstractVector{<:RealNum}, shape::NamedTupleShape) = shape(data)
 
 
-Base.@propagate_inbounds _apply_ntshape_copy(data::AbstractArray{<:AbstractVector{<:Real}}, shape::NamedTupleShape) =
+Base.@propagate_inbounds _apply_ntshape_copy(data::AbstractArray{<:AbstractVector{<:RealNum}}, shape::NamedTupleShape) =
     ShapedAsNTArray(data, shape)
 
 Base.getindex(A::ShapedAsNTArray, idxs...) = _apply_ntshape_copy(getindex(_data(A), idxs...), _elshape(A))
@@ -738,10 +750,10 @@ _flat_accessor(va::ValueAccessor) = ValueAccessor(ArrayShape{Real}(va.len), va.o
 # Columns of nested named tuples are ShapedAsNTArrays over the columns of the
 # flat data of the nested shape:
 
-Base.Broadcast.broadcasted(::typeof(getindex), A::AbstractArray{<:AbstractVector{<:Real}}, acc::Ref{<:NamedTupleAccessor}) =
+Base.Broadcast.broadcasted(::typeof(getindex), A::AbstractArray{<:AbstractVector{<:RealNum}}, acc::Ref{<:NamedTupleAccessor}) =
     ShapedAsNTArray(getindex.(A, Ref(_flat_accessor(acc[]))), acc[].shape)
 
-Base.Broadcast.broadcasted(::typeof(view), A::AbstractArray{<:AbstractVector{<:Real}}, acc::Ref{<:NamedTupleAccessor}) =
+Base.Broadcast.broadcasted(::typeof(view), A::AbstractArray{<:AbstractVector{<:RealNum}}, acc::Ref{<:NamedTupleAccessor}) =
     ShapedAsNTArray(view.(A, Ref(_flat_accessor(acc[]))), acc[].shape)
 
 

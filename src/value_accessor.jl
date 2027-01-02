@@ -14,7 +14,14 @@ Constructor:
 The offset is relative to the first index of a flat data array, so if
 the value is stored at the beginning of the array, the offset will be zero.
 
-A `ValueAccessor` can be used to index into a given flat data array.
+The fields `shape`, `offset` and `len` are part of the API. `len` is the
+number of elements that the value takes up in the flat data array, equal to
+`totalndof(shape)`.
+
+A `ValueAccessor` can be applied to a flat data array, or used to index into
+it. Indexing (`data[acc]`, `view(data, acc)`) is limited to array types that
+use the generic indexing of `Base`, applying the accessor (`acc(data)`) also
+works for arrays on other compute devices.
 
 Example:
 
@@ -50,9 +57,14 @@ Base.isequal(a::ValueAccessor, b::ValueAccessor) = isequal(a.shape, b.shape) && 
 # Base.isapprox(a::ValueAccessor, b::ValueAccessor) = ...
 Base.hash(x::ValueAccessor, h::UInt) = hash(x.len, hash(x.offset, hash(x.shape, hash(:ValueAccessor, hash(:ValueShapes, h)))))
 
-@inline _apply_accessor_to_data(acc::ValueAccessor, data::AbstractVector{<:Real}) = view(data, acc)
+# Calls the ValueShapes accessor functions directly, array types with
+# indexing methods of their own don't reach the accessor hooks into Base:
+Base.@propagate_inbounds function _apply_accessor_to_data(acc::ValueAccessor, data::AbstractVector{<:RealNum})
+    @boundscheck checkbounds(data, acc)
+    vs_unsafe_view(data, acc)
+end
 
-@inline function (acc::ValueAccessor)(data::AbstractVector{<:Real})
+@inline function (acc::ValueAccessor)(data::AbstractVector{<:RealNum})
     _apply_accessor_to_data(acc, data)
 end
 
@@ -80,6 +92,8 @@ Base.checkindex(::Type{Bool}, inds::AbstractUnitRange, i::ValueAccessor) =
 
 valshape(va::ValueAccessor) = va.shape
 
+totalndof(va::ValueAccessor) = va.len
+
 # Would this be useful?
 # AbstractValueShape(va::ValueAccessor) = valshape(va)
 # Base.convert(::Type{AbstractValueShape}, va::ValueAccessor) = AbstractValueShape(va)
@@ -101,12 +115,12 @@ function view_idxs end
 
 # The flat part of a data vector that belongs to an accessor, independent of
 # the shape of the accessor:
-Base.@propagate_inbounds _flat_view(data::AbstractVector{<:Real}, va::ValueAccessor) =
+Base.@propagate_inbounds _flat_view(data::AbstractVector{<:RealNum}, va::ValueAccessor) =
     view(data, view_range(axes(data, 1), va))
 
 
 """
-    ValueShapes.vs_getindex(data::AbstractArray{<:Real}, idxs::ValueAccessor...)
+    ValueShapes.vs_getindex(data::AbstractArray{<:RealNum}, idxs::ValueAccessor...)
 
 Specialize `ValueShapes.vs_getindex` instead of `Base.getindex` for
 [`ValueShapes.ValueAccessor`](@ref)s, to avoid methods ambiguities with
@@ -125,7 +139,7 @@ Base.@propagate_inbounds Base._getindex(::IndexStyle, data::AbstractArray{<:Real
 
 
 """
-    ValueShapes.vs_unsafe_view(data::AbstractArray{<:Real}, idxs::ValueAccessor...)
+    ValueShapes.vs_unsafe_view(data::AbstractArray{<:RealNum}, idxs::ValueAccessor...)
 
 Specialize `ValueShapes.vs_unsafe_view` instead of `Base.view` or
 `Base.unsafe_view` for [`ValueShapes.ValueAccessor`](@ref)s, to avoid methods
@@ -144,7 +158,7 @@ Base.@propagate_inbounds Base.unsafe_view(data::AbstractArray{<:Real,3}, idx1::V
 
 
 """
-    ValueShapes.vs_setindex!(data::AbstractArray{<:Real}, v, idxs::ValueAccessor...)
+    ValueShapes.vs_setindex!(data::AbstractArray{<:RealNum}, v, idxs::ValueAccessor...)
 
 Specialize `ValueShapes.vs_setindex!` instead of `Base.setindex!` or for
 [`ValueShapes.ValueAccessor`](@ref)s, to avoid methods ambiguities with with

@@ -22,7 +22,7 @@ export AbstractScalarShape
     default_unshaped_eltype(_valshapeoftype(T))
 
 
-@inline shaped_type(shape::AbstractScalarShape{<:Real}, ::Type{T}) where {T<:Real} = T
+@inline shaped_type(shape::AbstractScalarShape{<:Real}, ::Type{T}) where {T<:RealNum} = T
 
 @inline shaped_type(shape::AbstractScalarShape{<:Complex}, ::Type{T}) where {T<:Real} = Complex{T}
 
@@ -98,7 +98,17 @@ replace_const_shapes(f::Function, shape::ScalarShape) = shape
 const ScalarAccessor{T} = ValueAccessor{ScalarShape{T}} where {T}
 
 # Scalar accessors should return value, not 0-dim array view:
-@inline _apply_accessor_to_data(acc::ScalarAccessor, data::AbstractVector{<:Real}) = getindex(data, acc)
+Base.@propagate_inbounds _apply_accessor_to_data(acc::ScalarAccessor, data::AbstractVector{<:RealNum}) = vs_getindex(data, acc)
+
+# Not all array types check the bounds of scalar reads:
+Base.@propagate_inbounds function vs_getindex(data::AbstractVector{<:RealNum}, va::ScalarAccessor{<:Real})
+    @boundscheck checkbounds(data, va)
+    @inbounds _scalar_getindex(data, view_idxs(axes(data, 1), va))
+end
+
+# Reads a single element. Array types that restrict scalar indexing have
+# methods of their own:
+Base.@propagate_inbounds _scalar_getindex(data::AbstractVector{<:RealNum}, i::Integer) = data[i]
 
 
 @inline view_idxs(idxs::AbstractUnitRange{<:Integer}, va::ScalarAccessor{<:Real}) = first(idxs) + va.offset
@@ -106,15 +116,15 @@ const ScalarAccessor{T} = ValueAccessor{ScalarShape{T}} where {T}
 # ToDo: view_idxs for scalars with dof greater than 1 (complex, etc.)
 
 
-Base.@propagate_inbounds function _bcasted_view(data::AbstractArrayOfSimilarVectors{<:Real,N}, va::ScalarAccessor) where N
+Base.@propagate_inbounds function _bcasted_view(data::AbstractArrayOfSimilarVectors{<:RealNum,N}, va::ScalarAccessor) where N
     flat_data = flatview(data)
     idxs = view_idxs(axes(flat_data, 1), va)
     colons = map(_ -> :, Base.tail(axes(flat_data)))
     view(flat_data, idxs, colons...)
 end
 
-Base.Broadcast.broadcasted(::typeof(getindex), A::AbstractArrayOfSimilarVectors{<:Real,N}, acc::Ref{<:ScalarAccessor}) where N =
+Base.Broadcast.broadcasted(::typeof(getindex), A::AbstractArrayOfSimilarVectors{<:RealNum,N}, acc::Ref{<:ScalarAccessor}) where N =
     copy(_bcasted_view(A, acc[]))
 
-Base.Broadcast.broadcasted(::typeof(view), A::AbstractArrayOfSimilarVectors{<:Real,N}, acc::Ref{<:ScalarAccessor}) where N =
+Base.Broadcast.broadcasted(::typeof(view), A::AbstractArrayOfSimilarVectors{<:RealNum,N}, acc::Ref{<:ScalarAccessor}) where N =
     _bcasted_view(A, acc[])

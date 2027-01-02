@@ -20,6 +20,7 @@ using ArraysOfArrays
 
     data = [1 4; 3 2]
     shape = ConstValueShape([1 4; 3 2])
+    @test shape.value == data
 
     @test typeof(@inferred(Vector{Int32}(undef, shape))) == Vector{Int32}
     @test size(@inferred(Vector{Int32}(undef, shape))) == (0,)
@@ -28,10 +29,11 @@ using ArraysOfArrays
 
     @test @inferred(ValueShapes.shaped_type(shape, Real)) == typeof(data)
 
-    @test @inferred (ConstValueShape(4.0) <= ConstValueShape(4.0)) == true
-    @test @inferred (ConstValueShape(4.0) >= ConstValueShape{AbstractFloat}(4.0)) == false
-    @test @inferred (ConstValueShape{AbstractFloat}(4.0) >= ConstValueShape(4.0)) == true
-    @test @inferred (ConstValueShape(4) <= ConstValueShape(5)) == false
+    @test @inferred(ConstValueShape(4.0) <= ConstValueShape(4.0)) == true
+    @test @inferred(ConstValueShape(4.0) >= ConstValueShape{AbstractFloat}(4.0)) == false
+    # Not inferrable, the value of the first shape has an abstract type:
+    @test (ConstValueShape{AbstractFloat}(4.0) >= ConstValueShape(4.0)) == true
+    @test @inferred(ConstValueShape(4) <= ConstValueShape(5)) == false
 
     @test @inferred(unshaped(4.2, ConstValueShape(4.2))) == Float32[]
     @test_throws ArgumentError unshaped(4.3, ConstValueShape(4.2))

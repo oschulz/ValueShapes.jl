@@ -4,11 +4,10 @@ module ValueShapesChainRulesCoreExt
 
 using ValueShapes
 using ValueShapes: _adignore_call, _data, _valshape, _accessors, _AnySNTArray,
-    NamedTupleAccessor, _flat_view, _tuple_map
+    NamedTupleAccessor, ConstAccessor, _flat_view, _tuple_map, vs_getindex, vs_unsafe_view
 
 using ArgCheck
 using ArraysOfArrays
-using Distributions: UnivariateDistribution
 
 import ChainRulesCore
 import Tables
@@ -146,12 +145,9 @@ ChainRulesCore.rrule(::typeof(Base.:(==)), a::AbstractValueShape, b::AbstractVal
 ChainRulesCore.rrule(::typeof(Base.:(<=)), a::AbstractValueShape, b::AbstractValueShape) = (a <= b, vs_cmp_pullback)
 ChainRulesCore.rrule(::typeof(Base.:(>=)), a::AbstractValueShape, b::AbstractValueShape) = (a >= b, vs_cmp_pullback)
 
-
-# Distributions ==============================================================
-
-
-_unshaped_uv_pullback(ΔΩ) = NoTangent(), only(unthunk(ΔΩ).v)
-ChainRulesCore.rrule(::typeof(unshaped), d::UnivariateDistribution) = unshaped(d), _unshaped_uv_pullback
+# The constants of a shape take no part in differentiation:
+ChainRulesCore.@non_differentiable vs_getindex(::AbstractVector{<:Real}, ::ConstAccessor)
+ChainRulesCore.@non_differentiable vs_unsafe_view(::AbstractVector{<:Real}, ::ConstAccessor)
 
 
 # ShapedAsNT =================================================================

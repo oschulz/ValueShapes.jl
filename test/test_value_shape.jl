@@ -108,8 +108,9 @@ import Dates
         tpl = (4.2f0, Float16(2.3))
         htpl = (4.2f0, 2.3f0, 3.4f0)
         deepnt = (a = a, b = b, A = A, B = B, C = C, nt = nt, tpl = tpl)
-        for x in [a, A, B, C, nt, tpl, htpl, deepnt]
-            @test @inferred (realnumtype(typeof(x))) == Float32
+        nestednt = (a = a, n = (x = a, c = B, y = (z = a, w = (v = [a], u = 1))))
+        for x in [a, A, B, C, nt, tpl, htpl, deepnt, nestednt]
+            @test @inferred(realnumtype(typeof(x))) == Float32
         end
 
         @test @inferred(realnumtype(typeof(Dates.TWENTYFOURHOUR))) <: Integer
