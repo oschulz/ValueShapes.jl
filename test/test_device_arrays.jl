@@ -4,7 +4,9 @@ using ValueShapes
 using Test
 
 using ArraysOfArrays
+using Distributions: Normal
 using JLArrays: jl
+using MeasureBase: asmeasure, productmeasure
 import GPUArraysCore
 using GPUArraysCore: AnyGPUArray
 
@@ -64,5 +66,10 @@ using GPUArraysCore: AnyGPUArray
         @test on_host(X[2]) == X_host[2]
         @test flatview(unshaped.(X)) isa AnyGPUArray
         @test Array(flatview(unshaped.(X))) == M_host
+    end
+
+    @testset "measures" begin
+        μ = jl(productmeasure([asmeasure(Normal(m, 1f0)) for m in Float32.(1:3)]))
+        @test varshape(μ) == ArrayShape{Real}(3)
     end
 end

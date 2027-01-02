@@ -10,7 +10,8 @@ using Random: Xoshiro
 import MeasureBase
 using MeasureBase: AbstractMeasure, Dirac, ProductMeasure, PowerMeasure, PushforwardMeasure, TransportFunction
 using MeasureBase: DensityMeasure, AbstractWeightedMeasure, RestrictedMeasure, CombinedMeasure, NoMSpaceElementSize, Bind
-using MeasureBase: basemeasure, pushfwd, testvalue, marginals, mspace_flatsize, boundmeasure, bindkernel, combinedmeasures
+using MeasureBase: basemeasure, pushfwd, testvalue, marginals, mspace_elsize, mspace_flatsize
+using MeasureBase: boundmeasure, bindkernel, combinedmeasures
 
 # The shape of a measure's variates, structural where the measure declares
 # its variate layout, from a test value otherwise (real-valued shapes,
@@ -18,10 +19,18 @@ using MeasureBase: basemeasure, pushfwd, testvalue, marginals, mspace_flatsize, 
 ValueShapes.varshape(μ::AbstractMeasure) = _declared_shape(μ, mspace_flatsize(μ))
 ValueShapes.varshape(μ::Dirac) = ConstValueShape(MeasureBase.atomof(μ))
 ValueShapes.varshape(μ::ProductMeasure{<:NamedTuple}) = NamedTupleShape(map(varshape, marginals(μ)))
-ValueShapes.varshape(μ::ProductMeasure{<:AbstractArray}) = _flat_shape(μ, mspace_flatsize(μ))
-ValueShapes.varshape(μ::PowerMeasure) = _flat_shape(μ, mspace_flatsize(μ))
+ValueShapes.varshape(μ::Union{ProductMeasure{<:AbstractArray},PowerMeasure}) =
+    _array_variate_shape(μ, mspace_elsize(μ), mspace_flatsize(μ))
 ValueShapes.varshape(μ::PushforwardMeasure) = _pushfwd_shape(μ, last(fchainfs(MeasureBase.gettransform(μ))))
 ValueShapes.varshape(μ::Union{DensityMeasure,AbstractWeightedMeasure,RestrictedMeasure}) = varshape(basemeasure(μ))
+
+# The flat storage of an array of real numbers has the size of the array.
+# Arrays of arrays and arrays of named tuples have no shape:
+_array_variate_shape(μ, elsz, flatsz) =
+    _int_size(elsz) == _int_size(flatsz) ? _flat_shape(μ, flatsz) : _throw_no_array_shape()
+_array_variate_shape(μ, elsz, flatsz::NoMSpaceElementSize) = _flat_shape(μ, flatsz)
+
+_throw_no_array_shape() = throw(ArgumentError("Measures over arrays of non-scalar values have no value shape"))
 
 # MeasureBase chains the transforms of nested pushforwards, the outermost
 # function sets the shape:
@@ -31,11 +40,14 @@ _pushfwd_shape(μ, f) = _declared_shape(μ, mspace_flatsize(μ))
 _declared_shape(μ, ::Tuple{}) = ScalarShape{Real}()
 _declared_shape(μ, sz) = _flat_shape(μ, sz)
 
-_flat_shape(μ, sz) = ArrayShape{Real}(map(Int, Tuple(sz))...)
+_flat_shape(μ, sz) = ArrayShape{Real}(_int_size(sz)...)
 _flat_shape(μ, ::NoMSpaceElementSize) = _shape_of_value(testvalue(μ))
+
+_int_size(sz) = map(Int, Tuple(sz))
 
 _shape_of_value(::Real) = ScalarShape{Real}()
 _shape_of_value(x::AbstractArray{<:Real}) = ArrayShape{Real}(size(x)...)
+_shape_of_value(x::AbstractArray) = eltype(x) <: Number ? valshape(x) : _throw_no_array_shape()
 _shape_of_value(x::NamedTuple) = NamedTupleShape(map(_shape_of_value, x))
 _shape_of_value(x) = valshape(x)
 

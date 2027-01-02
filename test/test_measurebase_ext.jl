@@ -36,6 +36,16 @@ using MeasureBase: mspace_flatsize
         @test varshape(productmeasure((p = restrict(x -> x.a > 0, μ), q = StdUniform()))) ==
               NamedTupleShape(p = varshape(μ), q = ScalarShape{Real}())
         @test varshape(restrict(x -> x[1] > 0, StdNormal()^3)) == ArrayShape{Real}(3)
+        # Arrays of arrays and arrays of named tuples have no shape:
+        @test varshape(StdNormal()^0) == ArrayShape{Real}(0)
+        @test_throws ArgumentError varshape((StdNormal()^2)^3)
+        @test_throws ArgumentError varshape((StdNormal()^2)^0)
+        @test_throws ArgumentError varshape((StdNormal()^static(2))^static(3))
+        @test_throws ArgumentError varshape(productmeasure([StdNormal()^2, StdNormal()^2]))
+        @test_throws ArgumentError varshape(productmeasure((a = StdNormal(),))^3)
+        @test_throws ArgumentError varshape(pushfwd(x -> fill((a = x[1],), 2), StdNormal()^2))
+        # Arrays of complex numbers have one:
+        @test varshape(pushfwd(x -> (z = ComplexF64[x],), StdNormal())) == NamedTupleShape(z = ArrayShape{ComplexF64}(1))
     end
 
     @testset "combined measures" begin
