@@ -11,8 +11,8 @@ import GPUArraysCore
 using GPUArraysCore: AnyGPUArray
 
 @testset "device arrays" begin
-    # JLArrays stand in for GPU arrays. Code that works on them without scalar
-    # indexing doesn't fall back to host implementations on a GPU:
+    # JLArrays stand in for GPU arrays. With scalar indexing disallowed, code
+    # that falls back to elementwise host implementations fails on them:
     GPUArraysCore.allowscalar(false)
 
     vs = NamedTupleShape(
@@ -46,6 +46,11 @@ using GPUArraysCore: AnyGPUArray
         @test Array(x_snt.d.f) == x_host[9:10]
         @test on_host(x_snt[]) == vs(x_host)
         @test unshaped(x_snt) === x
+
+        # Array-valued components are views of the flat data:
+        y = jl(x_host)
+        vs(y).d.f .= 0
+        @test Array(y) == Float32[1, 2, 3, 4, 5, 6, 7, 8, 0, 0]
 
         # Array-valued fields can be set on the device:
         y = jl(x_host)
