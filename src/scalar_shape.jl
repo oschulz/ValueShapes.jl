@@ -100,8 +100,11 @@ const ScalarAccessor{T} = ValueAccessor{ScalarShape{T}} where {T}
 # Scalar accessors should return value, not 0-dim array view:
 Base.@propagate_inbounds _apply_accessor_to_data(acc::ScalarAccessor, data::AbstractVector{<:RealNum}) = vs_getindex(data, acc)
 
-Base.@propagate_inbounds vs_getindex(data::AbstractVector{<:RealNum}, va::ScalarAccessor{<:Real}) =
-    _scalar_getindex(data, view_idxs(axes(data, 1), va))
+# Not all array types check the bounds of scalar reads:
+Base.@propagate_inbounds function vs_getindex(data::AbstractVector{<:RealNum}, va::ScalarAccessor{<:Real})
+    @boundscheck checkbounds(data, va)
+    @inbounds _scalar_getindex(data, view_idxs(axes(data, 1), va))
+end
 
 # Reads a single element. Array types that restrict scalar indexing have
 # methods of their own:

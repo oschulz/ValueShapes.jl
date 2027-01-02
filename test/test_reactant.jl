@@ -27,6 +27,7 @@ _rct_f_scalar(x) = ScalarShape{Real}()(x)^2
 _rct_f_batch(M) = (X = _rct_shape().(nestedview(M)); sum(X.a .* X.d.e) + sum(flatview(X.b)) + sum(flatview(X.d.f)))
 _rct_f_unshaped(M) = 2 .* flatview(unshaped.(_rct_shape().(nestedview(M))))
 _rct_f_flatbatch(M) = sum(flatview(ArrayShape{Real}(size(M, 1)).(nestedview(M))))
+_rct_f_out_of_range(x) = ValueAccessor(ScalarShape{Real}(), length(x))(x)
 
 @testset "reactant" begin
     # As in scripts, where Reactant doesn't allow scalar indexing of traced arrays:
@@ -45,6 +46,8 @@ _rct_f_flatbatch(M) = sum(flatview(ArrayShape{Real}(size(M, 1)).(nestedview(M)))
     x1r = Reactant.to_rarray(x1)
     f_scalar_compiled = Reactant.@compile _rct_f_scalar(x1r)
     @test Float32(f_scalar_compiled(x1r)) ≈ _rct_f_scalar(x1)
+    # Reactant doesn't check the bounds of scalar reads:
+    @test_throws BoundsError Reactant.@compile _rct_f_out_of_range(x1r)
 
     M = reshape(Float32.(1:5n) ./ 16, n, 5)
     Mr = Reactant.to_rarray(M)
