@@ -186,7 +186,7 @@ valshape(x::NamedTuple) = NamedTupleShape(NamedTuple, map(valshape, x))
 function unshaped(x::NamedTuple{names}, shape::NamedTupleShape{names}) where names
     # ToDo: Improve performance of return type inference
     T = default_unshaped_eltype(shape)
-    U = default_unshaped_eltype(valshape(x))
+    U = _unshaped_eltype(x, shape)
     R = promote_type(T, U)
 
     x_unshaped = Vector{R}(undef, totalndof(shape)...)
@@ -194,6 +194,14 @@ function unshaped(x::NamedTuple{names}, shape::NamedTupleShape{names}) where nam
     sntshape(x_unshaped)[] = x
     x_unshaped
 end
+
+# The element type that flat data needs to hold a value. The values of
+# constants are not part of the flat data:
+_unshaped_eltype(x, ::AbstractValueShape) = default_unshaped_eltype(valshape(x))
+_unshaped_eltype(x, shape::ConstValueShape) = default_unshaped_eltype(shape)
+_unshaped_eltype(x, acc::ValueAccessor) = _unshaped_eltype(x, acc.shape)
+_unshaped_eltype(x::NamedTuple, shape::NamedTupleShape{names}) where names =
+    _multi_promote_type(map(_unshaped_eltype, values(NamedTuple{names}(x)), values(shape))...)
 
 function unshaped(x::AbstractArray{<:NamedTuple{names},0}, shape::NamedTupleShape{names}) where names
     unshaped(x[], shape)
