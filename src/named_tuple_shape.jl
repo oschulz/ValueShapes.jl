@@ -358,7 +358,7 @@ Base.@propagate_inbounds function Base.setproperty!(A::ShapedAsNT, p::Symbol, x)
     data = _data(A)
     shape = _valshape(A)
     va = getproperty(_accessors(shape), p)
-    setindex!(data, x, va)
+    vs_setindex!(data, x, va)
     A
 end
 

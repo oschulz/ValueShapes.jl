@@ -44,6 +44,12 @@ using GPUArraysCore: AnyGPUArray
         @test Array(x_snt.d.f) == x_host[9:10]
         @test on_host(x_snt[]) == vs(x_host)
         @test unshaped(x_snt) === x
+
+        # Array-valued fields can be set on the device:
+        y = jl(x_host)
+        y_snt = ShapedAsNT(y, vs)
+        y_snt.b = jl(fill(7f0, 2, 3))
+        @test Array(y) == Float32[1, 7, 7, 7, 7, 7, 7, 8, 9, 10]
     end
 
     @testset "batches" begin
