@@ -244,8 +244,8 @@ totalndof(::Missing) = missing
 
 Get the value shape of the variates of a distribution or measure `d`.
 
-Supports `Distributions.Distribution` and `MeasureBase.AbstractMeasure`
-when Distributions or MeasureBase is loaded.
+Supports the measures of MeasureBase and the univariate and array-variate
+distributions of Distributions, when the respective package is loaded.
 """
 function varshape end
 export varshape

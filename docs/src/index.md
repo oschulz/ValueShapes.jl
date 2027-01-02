@@ -119,8 +119,8 @@ flatview(DataFrame(A).b) isa AbstractArray{Int}
 
 `varshape` returns the shape of the variates of a measure or a distribution.
 It supports the measures of
-[MeasureBase](https://github.com/JuliaMath/MeasureBase.jl) and the
-distributions of
+[MeasureBase](https://github.com/JuliaMath/MeasureBase.jl) and the univariate
+and array-variate distributions of
 [Distributions](https://github.com/JuliaStats/Distributions.jl) when the
 respective package is loaded:
 
@@ -146,7 +146,10 @@ varshape(ν) == ArrayShape{Real}(3)
 varshape(varshape(μ)(ν)) == varshape(μ)
 ```
 
-Both are pushforward measures, see `MeasureBase.pushfwd`.
+A measure whose variates have a one-dimensional `ArrayShape` is its own
+unshaped form. All other results come from `MeasureBase.pushfwd`.
+
+Measures over arrays of arrays or arrays of named tuples have no shape.
 
 
 ## GPU arrays and Reactant
@@ -161,6 +164,7 @@ b = parshapes.b(gpu_data)
 
 Array-valued components like `x.b` are views of the flat data and stay on its
 device. Scalar components like `x.a` become numbers on the host, or traced
-numbers with Reactant. Indexing flat data with an accessor
-(`gpu_data[parshapes.b]`, `view(gpu_data, parshapes.b)`) is limited to array
-types that use the generic indexing of Julia `Base`.
+numbers with Reactant. Constants like `x.c` are the values stored in the
+shape. Indexing flat data with an accessor (`gpu_data[parshapes.b]`,
+`view(gpu_data, parshapes.b)`) is limited to array types that use the generic
+indexing of Julia `Base`.
