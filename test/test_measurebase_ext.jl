@@ -6,6 +6,7 @@ using Test
 using Distributions
 using LinearAlgebra
 using Random: Xoshiro
+using FunctionChains: fchain
 using InverseFunctions: inverse
 using Static: static
 using MeasureBase
@@ -153,6 +154,11 @@ using MeasureBase: mspace_flatsize
         @test_throws ArgumentError unshaped(μ, ArrayShape{Real}(2))
         @test resultshape(transport_to(μ, StdNormal()^3), ArrayShape{Real}(3)) == varshape(μ)
         @test varshape(pushfwd(x -> 2 .* x, StdNormal()^2)) == ArrayShape{Real}(2)
+        @test varshape(pushfwd(fchain(), StdNormal()^2)) == ArrayShape{Real}(2)
+        @test varshape(pushfwd(fchain(x -> 2 .* x for _ in Iterators.take(1:3, 2)), StdNormal()^2)) == ArrayShape{Real}(2)
+        # Pushforwards by transports have the shape of the transport target:
+        @test varshape(pushfwd(transport_to(μ, StdNormal()^3), StdNormal()^3)) == varshape(μ)
+        @test varshape(pushfwd(fchain(identity, fchain(identity, transport_to(μ, StdNormal()^3))), StdNormal()^3)) == varshape(μ)
 
         # Flat and shaped measures declare the size of their variates, so
         # their origin doesn't need to have a test value:

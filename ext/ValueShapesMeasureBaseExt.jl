@@ -4,7 +4,7 @@ module ValueShapesMeasureBaseExt
 
 using ValueShapes
 using ValueShapes: AbstractValueShape, ScalarShape, ArrayShape, ConstValueShape, NamedTupleShape
-using FunctionChains: fchainfs
+using FunctionChains: FunctionChain, fchainfs
 using InverseFunctions: inverse
 using Random: Xoshiro
 import MeasureBase
@@ -21,7 +21,7 @@ ValueShapes.varshape(μ::Dirac) = _const_shape(MeasureBase.atomof(μ))
 ValueShapes.varshape(μ::ProductMeasure{<:NamedTuple}) = NamedTupleShape(map(varshape, marginals(μ)))
 ValueShapes.varshape(μ::Union{ProductMeasure{<:AbstractArray},PowerMeasure}) =
     _array_variate_shape(μ, mspace_elsize(μ), mspace_flatsize(μ))
-ValueShapes.varshape(μ::PushforwardMeasure) = _pushfwd_shape(μ, last(fchainfs(MeasureBase.gettransform(μ))))
+ValueShapes.varshape(μ::PushforwardMeasure) = _image_shape(μ, _outermost_function(MeasureBase.gettransform(μ)))
 ValueShapes.varshape(μ::Union{DensityMeasure,AbstractWeightedMeasure,RestrictedMeasure}) = varshape(basemeasure(μ))
 
 # Named tuples of constants keep their structure:
@@ -37,9 +37,16 @@ _array_variate_shape(μ, elsz, flatsz::NoMSpaceElementSize) = _flat_shape(μ, fl
 _throw_no_array_shape() = throw(ArgumentError("Measures over arrays of non-scalar values have no value shape"))
 
 # MeasureBase chains the transforms of nested pushforwards, the outermost
-# function sets the shape:
-_pushfwd_shape(μ, vs::AbstractValueShape) = vs
-_pushfwd_shape(μ, f) = _declared_shape(μ, mspace_flatsize(μ))
+# function sets the shape. An empty chain has no such function:
+_outermost_function(f) = f
+_outermost_function(f::FunctionChain) = _outermost_function(_last_function(fchainfs(f)))
+
+_last_function(fs::Union{Tuple,AbstractVector}) = isempty(fs) ? nothing : last(fs)
+_last_function(fs) = foldl((_, f) -> f, fs; init = nothing)
+
+_image_shape(μ, vs::AbstractValueShape) = vs
+_image_shape(μ, f::TransportFunction) = varshape(MeasureBase.transport_target(f))
+_image_shape(μ, f) = _declared_shape(μ, mspace_flatsize(μ))
 
 _declared_shape(μ, ::Tuple{}) = ScalarShape{Real}()
 _declared_shape(μ, sz) = _flat_shape(μ, sz)
